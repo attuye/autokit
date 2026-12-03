@@ -1,0 +1,73 @@
+import { withPage } from "../../core/browser.js";
+import { readElements, type RawElement } from "../../core/domReader.js";
+import { pickLocator } from "../../core/locators.js";
+import { actionName, NameRegistry, propertyName } from "./naming.js";
+import { renderPageObject, type ActionKind, type PageObjectMember } from "./template.js";
+
+export interface GenerateOptions {
+  url: string;
+  className?: string;
+  headed?: boolean;
+  root?: string
+}
+
+export interface GenerateResult {
+  className: string;
+  code: string;
+  total: number;
+  notUnique: number;
+  skipped: number;
+}
+
+function actionKind(el: RawElement): ActionKind | null {
+  if (el.tag === "select") return "select";
+  const r = el.role ?? "";
+  if (["button", "link", "tab", "menuitem", "combobox"].includes(r)) return "click";
+  if (["checkbox", "radio", "switch"].includes(r)) return "check";
+  if (el.tag === "input" || el.tag === "textarea" || ["textbox", "searchbox", "spinbutton", "slider"].includes(r)) return "fill";
+  return null;
+}
+
+function classNameFromUrl(url: string): string {
+  const last = new URL(url).pathname.split("/").filter(Boolean).pop() ?? "home";
+  const parts = last.replace(/\.\w+$/, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const base = parts.map((p) => p[0].toUpperCase() + p.slice(1).toLowerCase()).join("") || "Home";
+  return /^\d/.test(base) ? `Page${base}` : `${base}Page`;
+}
+
+export async function generatePageObject(opts: GenerateOptions): Promise<GenerateResult> {
+  const className = opts.className ?? classNameFromUrl(opts.url);
+
+  return withPage(opts.url, async (page) => {
+    const elements = await readElements(page, opts.root);
+    const props = new NameRegistry();
+    const methods = new NameRegistry();
+    const seen = new Set<string>();
+    const members: PageObjectMember[] = [];
+    let skipped = 0;
+
+    for (const el of elements) {
+      const picked = await pickLocator(page, el);
+      if (!picked) { skipped++; continue; }
+      if (seen.has(picked.candidate.code)) continue; // same locator twice
+      seen.add(picked.candidate.code);
+
+      const prop = props.unique(propertyName(el));
+      const kind = actionKind(el);
+      members.push({
+        prop,
+        locatorCode: picked.candidate.code,
+        unique: picked.unique,
+        action: kind ? { kind, name: methods.unique(actionName(kind, prop)) } : null,
+      });
+    }
+
+    return {
+      className,
+      code: renderPageObject(className, opts.url, members),
+      total: members.length,
+      notUnique: members.filter((m) => !m.unique).length,
+      skipped,
+    };
+  }, { headed: opts.headed });
+}

@@ -1,5 +1,9 @@
+export interface GenerateOpts {
+  json?: boolean;
+}
+
 export interface AIProvider {
-  generate(prompt: string): Promise<string>;
+  generate(prompt: string, opts?: GenerateOpts): Promise<string>;
 }
 
 export class OllamaProvider implements AIProvider {
@@ -8,11 +12,14 @@ export class OllamaProvider implements AIProvider {
     private baseUrl = process.env.OLLAMA_URL ?? "http://localhost:11434"
   ) {}
 
-  async generate(prompt: string): Promise<string> {
+    async generate(prompt: string, opts?: GenerateOpts): Promise<string> {
     const res = await fetch(`${this.baseUrl}/api/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: this.model, prompt, stream: false, think: false }),
+      body: JSON.stringify({
+        model: this.model, prompt, stream: false, think: false,
+        ...(opts?.json ? { format: "json" } : {}),
+      }),
     });
     if (!res.ok) throw new Error(`Ollama error: ${res.status}: ${await res.text()}`);
     const data = (await res.json()) as { response: string };

@@ -26,10 +26,12 @@ program
   .option("--headed", "show the browser while scanning")
   .option("-r, --root <selector>", "only scan inside this CSS selector, e.g. form or main")
   .option("-a, --auth <file>", "session file from 'autokit login'")
-  .action(async (url: string, opts: { name?: string; out?: string; headed?: boolean; root?: string; auth?: string }) => {
+  .option("--ai", "use AI to improve names and add flow methods")
+  .option("-t, --timeout <ms>", "page load timeout in milliseconds", "60000")
+  .action(async (url: string, opts: { name?: string; out?: string; headed?: boolean; root?: string; auth?: string; ai?: boolean; timeout?: string }) => {
     const { generatePageObject } = await import("../modules/page_objects/generate.js");
     const result = await generatePageObject({
-      url, className: opts.name, headed: opts.headed, root: opts.root, authFile: opts.auth,
+      url, className: opts.name, headed: opts.headed, root: opts.root, authFile: opts.auth, ai: opts.ai, timeout: Number(opts.timeout),
     });
 
     if (opts.out) {
@@ -41,7 +43,9 @@ program
     } else {
       console.log(result.code);
     }
-    console.error(`  ${result.total} elements · ${result.notUnique} need review · ${result.skipped} skipped`);
+    for (const w of result.warnings) console.error(`⚠ ${w}`);
+    const aiInfo = opts.ai ? ` · AI: ${result.aiRenamed} renamed, ${result.flows} flows` : "";
+    console.error(`  ${result.total} elements · ${result.notUnique} need review · ${result.skipped} skipped${aiInfo}`);
   });
 
 program
@@ -55,4 +59,7 @@ program
     console.error(`✔ Session saved to ${opts.out}`);
   });
 
-program.parse();
+program.parseAsync().catch((err: Error) => {
+  console.error(`✖ ${err.message.split("\n")[0]}`);
+  process.exit(1);
+});

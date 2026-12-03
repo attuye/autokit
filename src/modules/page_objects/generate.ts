@@ -1,8 +1,9 @@
 import { withPage } from "../../core/browser.js";
 import { readElements, type RawElement } from "../../core/domReader.js";
 import { pickLocator } from "../../core/locators.js";
+import { refineWithAI } from "./aiRefine.js";
 import { actionName, NameRegistry, propertyName } from "./naming.js";
-import { renderPageObject, type ActionKind, type PageObjectMember } from "./template.js";
+import { renderPageObject, type ActionKind, type Flow, type PageObjectMember } from "./template.js";
 
 export interface GenerateOptions {
   url: string;
@@ -10,6 +11,8 @@ export interface GenerateOptions {
   headed?: boolean;
   root?: string;
   authFile?: string;
+  ai?: boolean;
+  timeout?: number;
 }
 
 export interface GenerateResult {
@@ -18,6 +21,9 @@ export interface GenerateResult {
   total: number;
   notUnique: number;
   skipped: number;
+  aiRenamed: number;
+  flows: number;
+  warnings: string[];
 }
 
 function actionKind(el: RawElement): ActionKind | null {
@@ -39,7 +45,8 @@ function classNameFromUrl(url: string): string {
 export async function generatePageObject(opts: GenerateOptions): Promise<GenerateResult> {
   const className = opts.className ?? classNameFromUrl(opts.url);
 
-  return withPage(opts.url, async (page) => {
+  // Browser work: collect elements and locators, then close the browser
+  const { members, skipped } = await withPage(opts.url, async (page) => {
     const elements = await readElements(page, opts.root);
     const props = new NameRegistry();
     const methods = new NameRegistry();
@@ -50,7 +57,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     for (const el of elements) {
       const picked = await pickLocator(page, el);
       if (!picked) { skipped++; continue; }
-      if (seen.has(picked.candidate.code)) continue; // same locator twice
+      if (seen.has(picked.candidate.code)) continue;
       seen.add(picked.candidate.code);
 
       const prop = props.unique(propertyName(el));
@@ -59,16 +66,33 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
         prop,
         locatorCode: picked.candidate.code,
         unique: picked.unique,
+        role: el.role,
+        label: el.name || el.label || el.placeholder || el.text,
         action: kind ? { kind, name: methods.unique(actionName(kind, prop)) } : null,
       });
     }
+    return { members, skipped };
+  }, { headed: opts.headed, authFile: opts.authFile, timeout: opts.timeout });
 
-    return {
-      className,
-      code: renderPageObject(className, opts.url, members),
-      total: members.length,
-      notUnique: members.filter((m) => !m.unique).length,
-      skipped,
-    };
-  }, { headed: opts.headed, authFile: opts.authFile });
+  // Optional AI refinement, after the browser is closed
+  let flows: Flow[] = [];
+  let aiRenamed = 0;
+  const warnings: string[] = [];
+  if (opts.ai && members.length) {
+    const r = await refineWithAI(members, { className, url: opts.url });
+    flows = r.flows;
+    aiRenamed = r.renamed;
+    warnings.push(...r.warnings);
+  }
+
+  return {
+    className,
+    code: renderPageObject(className, opts.url, members, flows),
+    total: members.length,
+    notUnique: members.filter((m) => !m.unique).length,
+    skipped,
+    aiRenamed,
+    flows: flows.length,
+    warnings,
+  };
 }

@@ -30,6 +30,13 @@ export function buildCandidates(el: RawElement): LocatorCandidate[] {
       locate: (p) => p.getByRole(el.role as AriaRole, { name: el.name, exact: true }),
     });
 
+  if (el.role && el.name)
+    c.push({
+      strategy: "role",
+      code: `getByRole(${q(el.role)}, { name: ${q(el.name)} })`,
+      locate: (p) => p.getByRole(el.role as AriaRole, { name: el.name }),
+    });
+
   if (el.label)
     c.push({ strategy: "label", code: `getByLabel(${q(el.label)}, { exact: true })`, locate: (p) => p.getByLabel(el.label, { exact: true }) });
 
@@ -51,7 +58,7 @@ export function buildCandidates(el: RawElement): LocatorCandidate[] {
     c.push({ strategy: "nameAttr", code: `locator(${q(sel)})`, locate: (p) => p.locator(sel) });
   }
 
-    if (el.role)
+  if (el.role)
     c.push({
       strategy: "role",
       code: `getByRole(${q(el.role)})`,

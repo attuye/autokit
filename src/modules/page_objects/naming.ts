@@ -5,7 +5,7 @@ const SUFFIX: Record<string, string> = {
   spinbutton: "Input", checkbox: "Checkbox", radio: "Radio", combobox: "Select",
   listbox: "Select", switch: "Toggle", tab: "Tab", menuitem: "MenuItem", slider: "Slider",
 };
-const SUFFIX_RE = /(Button|Link|Input|Checkbox|Radio|Select|Toggle|Tab|MenuItem|Slider)\d*$/;
+export const SUFFIX_RE = /(Button|Link|Input|Checkbox|Radio|Select|Toggle|Tab|MenuItem|Slider)\d*$/;
 
 const words = (s: string) =>
   s.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 4);

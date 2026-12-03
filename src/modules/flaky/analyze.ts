@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { RunRecord, TestRecord } from "./reporter.js";
+import { categorize, type FailureCategory } from "./categorize.js";
 
 export type Verdict = "flaky" | "failing" | "stable";
 
@@ -15,6 +16,7 @@ export interface TestStats {
   flips: number;
   score: number; // 0..1
   verdict: Verdict;
+category: FailureCategory;
   lastError?: string;
 }
 
@@ -60,13 +62,15 @@ export function analyze(runs: RunRecord[], minRuns = 3): TestStats[] {
 
     const verdict: Verdict = consistentlyFailing ? "failing" : flakyRuns > 0 || flips >= 2 ? "flaky" : "stable";
     const last = recs[recs.length - 1];
+    const lastError = [...recs].reverse().find((r) => r.error)?.error;
 
     stats.push({
       key, title: last.title, file: last.file, project: last.project,
       runs: recs.length, passed, failed, flakyRuns, flips,
       score: Math.min(1, (flakyRuns + flips) / recs.length),
       verdict,
-      lastError: [...recs].reverse().find((r) => r.error)?.error,
+      category: categorize(lastError),
+      lastError,
     });
   }
 

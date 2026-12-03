@@ -15,6 +15,7 @@
     "autokit": "dist/cli/index.js"
   },
   "dependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
     "commander": "^15.1.0",
     "playwright": "^1.65.2"
   },

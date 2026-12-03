@@ -159,6 +159,54 @@ program
     console.log(`\nThese ${shown.length} tests take ${share}% of total test time.`);
   });
 
+  program
+  .command("gen-api")
+  .description("Generate Playwright API clients and tests from an OpenAPI spec")
+  .argument("<spec>", "OpenAPI file path or URL (JSON or YAML)")
+  .option("--list", "only list the operations found")
+  .option("-o, --out <dir>", "output folder", "generated/api")
+  .option("--force", "overwrite existing test files")
+  .option("--base-url-env <name>", "env variable that overrides the base URL")
+  .action(async (spec: string, opts: { list?: boolean; out: string; force?: boolean; baseUrlEnv?: string }) => {
+    const { loadSpec } = await import("../modules/api/loader.js");
+    const api = await loadSpec(spec);
+    console.error(`${api.title} ${api.version} · base URL: ${api.baseUrl || "(not set)"} · ${api.operations.length} operations`);
+
+    if (!opts.list) {
+      const { generateClients } = await import("../modules/api/clientGen.js");
+      const { generateTests } = await import("../modules/api/testGen.js");
+      const { mkdir, writeFile } = await import("node:fs/promises");
+      const { existsSync } = await import("node:fs");
+      const { dirname, join } = await import("node:path");
+
+      const { defaultEnvVar } = await import("../modules/api/clientGen.js");
+      const envVar = opts.baseUrlEnv ?? defaultEnvVar(api.title);
+      console.error(`ℹ Base URL override: set ${envVar} in your environment`);
+
+      for (const f of [...generateClients(api, envVar), ...generateTests(api)]) {
+        const target = join(opts.out, f.path);
+        if (f.overwrite === false && existsSync(target) && !opts.force) {
+          console.error(`• skipped ${target} (exists; use --force to overwrite)`);
+          continue;
+        }
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, f.content, "utf8");
+        console.error(`✔ ${target}`);
+      }
+      return;
+    }
+
+    const tags = [...new Set(api.operations.map((o) => o.tag))];
+    for (const tag of tags) {
+      console.log(`\n${tag}`);
+      for (const op of api.operations.filter((o) => o.tag === tag)) {
+        const flags = [op.secured ? "[auth]" : "", op.requestBody ? "[body]" : ""].filter(Boolean).join(" ");
+        const statuses = op.responses.map((r) => r.status).join(", ");
+        console.log(`  ${op.method.toUpperCase().padEnd(7)} ${op.path.padEnd(28)} ${op.id.padEnd(22)} → ${statuses}  ${flags}`);
+      }
+    }
+  });
+
 program.parseAsync().catch((err: Error) => {
   console.error(`✖ ${err.message.split("\n")[0]}`);
   process.exit(1);

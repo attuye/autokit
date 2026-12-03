@@ -8,7 +8,8 @@ export interface GenerateOptions {
   url: string;
   className?: string;
   headed?: boolean;
-  root?: string
+  root?: string;
+  authFile?: string;
 }
 
 export interface GenerateResult {
@@ -69,5 +70,5 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
       notUnique: members.filter((m) => !m.unique).length,
       skipped,
     };
-  }, { headed: opts.headed });
+  }, { headed: opts.headed, authFile: opts.authFile });
 }

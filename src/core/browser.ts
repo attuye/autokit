@@ -1,16 +1,38 @@
+import { existsSync } from "node:fs";
 import { chromium, type Page } from "playwright";
+
+export interface PageOptions {
+  headed?: boolean;
+  authFile?: string;
+}
 
 export async function withPage<T>(
   url: string,
   fn: (page: Page) => Promise<T>,
-  opts: { headed?: boolean } = {}
+  opts: PageOptions = {}
 ): Promise<T> {
+  if (opts.authFile && !existsSync(opts.authFile)) {
+    throw new Error(`Auth file not found: ${opts.authFile}. Run "autokit login <url>" first.`);
+  }
+
   const browser = await chromium.launch({ headless: !opts.headed });
   try {
-    const page = await browser.newPage();
+    const context = await browser.newContext({ storageState: opts.authFile });
+    const page = await context.newPage();
     await page.goto(url, { waitUntil: "networkidle", timeout: 30_000 });
+    warnIfRedirected(url, page.url());
     return await fn(page);
   } finally {
     await browser.close();
+  }
+}
+
+function warnIfRedirected(requested: string, actual: string) {
+  const norm = (u: string) => {
+    const x = new URL(u);
+    return x.origin + x.pathname.replace(/\/$/, "");
+  };
+  if (norm(requested) !== norm(actual)) {
+    console.error(`⚠ Redirected to ${actual}. If that's a login page, your session is missing or expired.`);
   }
 }

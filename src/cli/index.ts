@@ -25,9 +25,12 @@ program
   .option("-o, --out <file>", "write to a file instead of printing")
   .option("--headed", "show the browser while scanning")
   .option("-r, --root <selector>", "only scan inside this CSS selector, e.g. form or main")
-  .action(async (url: string, opts: { name?: string; out?: string; headed?: boolean; root?: string }) => {
+  .option("-a, --auth <file>", "session file from 'autokit login'")
+  .action(async (url: string, opts: { name?: string; out?: string; headed?: boolean; root?: string; auth?: string }) => {
     const { generatePageObject } = await import("../modules/page_objects/generate.js");
-    const result = await generatePageObject({ url, className: opts.name, headed: opts.headed, root: opts.root });
+    const result = await generatePageObject({
+      url, className: opts.name, headed: opts.headed, root: opts.root, authFile: opts.auth,
+    });
 
     if (opts.out) {
       const { mkdir, writeFile } = await import("node:fs/promises");
@@ -39,6 +42,17 @@ program
       console.log(result.code);
     }
     console.error(`  ${result.total} elements · ${result.notUnique} need review · ${result.skipped} skipped`);
+  });
+
+program
+  .command("login")
+  .description("Open a browser, log in manually, and save the session")
+  .argument("<url>", "login page of your app")
+  .option("-o, --out <file>", "where to save the session", ".autokit/auth.json")
+  .action(async (url: string, opts: { out: string }) => {
+    const { saveAuthState } = await import("../core/auth.js");
+    await saveAuthState(url, opts.out);
+    console.error(`✔ Session saved to ${opts.out}`);
   });
 
 program.parse();

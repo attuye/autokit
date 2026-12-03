@@ -7,8 +7,13 @@ const SUFFIX: Record<string, string> = {
 };
 export const SUFFIX_RE = /(Button|Link|Input|Checkbox|Radio|Select|Toggle|Tab|MenuItem|Slider)\d*$/;
 
+const STOP_WORDS = new Set(["a", "an", "the"]);
+
 const words = (s: string) =>
-  s.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 4);
+  s.replace(/([a-z])([A-Z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter((w) => w && !STOP_WORDS.has(w.toLowerCase()))
+    .slice(0, 5);
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 

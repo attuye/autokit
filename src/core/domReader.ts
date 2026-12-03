@@ -22,9 +22,45 @@ const COLLECT_SCRIPT = `(root) => {
     "[role=button]", "[role=link]", "[role=checkbox]", "[role=radio]",
     "[role=tab]", "[role=menuitem]", "[role=combobox]", "[role=textbox]", "[role=switch]"
   ].join(",");
+    const scope = root ? document.querySelector(root) : document;
+    if (!scope) {
+    const UTILITY = /^(relative|absolute|fixed|sticky|static|flex|grid|block|inline|hidden|container|w-|h-|min-|max-|[mp][trblxy]?-|bg-|text-|font-|border|rounded|shadow|items-|justify-|gap-|space-|z-|overflow|sm:|md:|lg:|xl:|dark:)/;
+    const hints = [];
+    if (document.querySelector("main")) hints.push("main");
+    document.querySelectorAll("form").forEach((f) => {
+      const action = f.getAttribute("action");
+      hints.push(f.id ? "form#" + f.id : action ? "form[action='" + action + "']" : "form");
+    });
+    // Nearest container with an id (or a class) around each input
+    document.querySelectorAll("input:not([type=hidden]), textarea, select").forEach((inp) => {
+      let n = inp.parentElement, depth = 0, classHint = "";
+      while (n && n !== document.body && depth < 6) {
+        if (n.id && /^[A-Za-z][\\w-]*$/.test(n.id)) { hints.push("#" + n.id); classHint = ""; break; }
+        if (!classHint) {
+            const cls = [...n.classList].find((c) => /^[A-Za-z][\\w-]*$/.test(c) && !UTILITY.test(c));
+          if (cls) {
+            const sel = n.tagName.toLowerCase() + "." + CSS.escape(cls);
+            if (document.querySelectorAll(sel).length === 1) classHint = sel;
+          }
+        }
+        n = n.parentElement;
+        depth++;
+      }
+      if (classHint) hints.push(classHint);
+    });
 
-  const scope = root ? document.querySelector(root) : document;
-  if (!scope) throw new Error("Root not found: " + root);
+    const unique = [...new Set(hints)].slice(0, 6);
+    let msg = "Root not found: " + root;
+    if (unique.length) {
+      msg += ". Try: " + unique.join(", ");
+    } else {
+      const inputs = document.querySelectorAll("input, button, textarea, select").length;
+      const frames = document.querySelectorAll("iframe").length;
+      msg += ". No containers found (" + inputs + " inputs/buttons, " + frames + " iframes on the page)."
+        + " The page may still be loading or use an iframe. Try without --root, or with --headed.";
+    }
+    throw new Error(msg);
+  }
 
   const clean = (t) => (t || "").replace(/\\s+/g, " ").trim().slice(0, 80);
 

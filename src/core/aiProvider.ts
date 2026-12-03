@@ -18,6 +18,7 @@ export class OllamaProvider implements AIProvider {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: this.model, prompt, stream: false, think: false,
+        options: {temprature: 0},
         ...(opts?.json ? { format: "json" } : {}),
       }),
     });

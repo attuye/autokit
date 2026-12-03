@@ -59,6 +59,39 @@ program
     console.error(`✔ Session saved to ${opts.out}`);
   });
 
+  program
+  .command("flaky")
+  .description("Show flaky and failing tests from recorded runs")
+  .option("-f, --file <path>", "history file", ".autokit/runs.jsonl")
+  .option("--min-runs <n>", "ignore tests with fewer runs", "3")
+  .option("--all", "include stable tests")
+  .option("--json", "output JSON")
+  .action(async (opts: { file: string; minRuns: string; all?: boolean; json?: boolean }) => {
+    const { loadRuns, analyze } = await import("../modules/flaky/analyze.js");
+    const runs = await loadRuns(opts.file);
+    const stats = analyze(runs, Number(opts.minRuns));
+    const shown = opts.all ? stats : stats.filter((s) => s.verdict !== "stable");
+
+    if (opts.json) {
+      console.log(JSON.stringify(shown, null, 2));
+      return;
+    }
+
+    console.error(`${runs.length} runs · ${stats.length} tests analyzed`);
+    if (!shown.length) {
+      console.log("✔ No flaky or failing tests.");
+      return;
+    }
+    for (const s of shown) {
+      const icon = s.verdict === "flaky" ? "~" : s.verdict === "failing" ? "✖" : "✔";
+      const where = s.project ? `${s.file}, ${s.project}` : s.file;
+      const score = s.verdict === "flaky" ? `${String(Math.round(s.score * 100)).padStart(3)}%` : "    ";
+      console.log(`${icon} ${s.verdict.toUpperCase().padEnd(7)} ${score}  ${s.title}  (${where})`);
+      console.log(`    runs ${s.runs} · passed ${s.passed} · flaky ${s.flakyRuns} · failed ${s.failed} · flips ${s.flips}`);
+      if (s.lastError && s.verdict !== "stable") console.log(`    last error: ${s.lastError}`);
+    }
+  });
+
 program.parseAsync().catch((err: Error) => {
   console.error(`✖ ${err.message.split("\n")[0]}`);
   process.exit(1);

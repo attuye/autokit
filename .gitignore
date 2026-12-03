@@ -6,3 +6,4 @@ dist/
 generated/
 .autokit/
 auth.json
+test-results/

@@ -19,8 +19,15 @@
     "playwright": "^1.65.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "exports": {
+    "./reporter": "./dist/modules/flaky/reporter.js"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.40"
   }
 }

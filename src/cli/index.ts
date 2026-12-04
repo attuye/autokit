@@ -119,7 +119,7 @@ program
     }
   });
 
-  program
+program
   .command("slow")
   .description("Show the slowest tests from recorded runs")
   .option("-f, --file <path>", "history file", ".autokit/runs.jsonl")
@@ -159,7 +159,7 @@ program
     console.log(`\nThese ${shown.length} tests take ${share}% of total test time.`);
   });
 
-  program
+program
   .command("gen-api")
   .description("Generate Playwright API clients and tests from an OpenAPI spec")
   .argument("<spec>", "OpenAPI file path or URL (JSON or YAML)")
@@ -178,12 +178,13 @@ program
       const { mkdir, writeFile } = await import("node:fs/promises");
       const { existsSync } = await import("node:fs");
       const { dirname, join } = await import("node:path");
+      const { generateSchemaFiles } = await import("../modules/api/schemaGen.js");
 
       const { defaultEnvVar } = await import("../modules/api/clientGen.js");
       const envVar = opts.baseUrlEnv ?? defaultEnvVar(api.title);
       console.error(`ℹ Base URL override: set ${envVar} in your environment`);
 
-      for (const f of [...generateClients(api, envVar), ...generateTests(api)]) {
+      for (const f of [...generateClients(api, envVar), ...generateSchemaFiles(api), ...generateTests(api)]) {
         const target = join(opts.out, f.path);
         if (f.overwrite === false && existsSync(target) && !opts.force) {
           console.error(`• skipped ${target} (exists; use --force to overwrite)`);
@@ -193,6 +194,7 @@ program
         await writeFile(target, f.content, "utf8");
         console.error(`✔ ${target}`);
       }
+      console.error("ℹ Generated tests need: npm i -D ajv ajv-formats");
       return;
     }
 

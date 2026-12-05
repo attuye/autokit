@@ -302,6 +302,41 @@ program
     console.error("ℹ Editor types: npm i -D @types/k6");
   });
 
+  program
+  .command("heal")
+  .description("Find locators broken by UI changes")
+  .option("-f, --file <path>", "test history", ".autokit/runs.jsonl")
+  .option("--fingerprints <path>", "fingerprints written by gen-ui", "tests/ui/pages/fingerprints.json")
+  .action(async (opts: { file: string; fingerprints: string }) => {
+    const { loadRuns } = await import("../modules/flaky/analyze.js");
+    const { readFingerprints } = await import("../modules/ui/fingerprints.js");
+    const { findBrokenLocators } = await import("../modules/heal/broken.js");
+
+    const runs = await loadRuns(opts.file);
+    const last = runs[runs.length - 1];
+    if (!last) throw new Error(`No runs in ${opts.file}`);
+    const fp = await readFingerprints(opts.fingerprints);
+    if (!fp) throw new Error(`No fingerprints at ${opts.fingerprints}. Run "autokit gen-ui" first, or pass --fingerprints.`);
+
+    const broken = findBrokenLocators(last, fp);
+    console.error(`Latest run: ${last.startedAt} · ${broken.length} broken locator(s)`);
+    if (!broken.length) {
+      console.log("✔ No locator failures in the latest run.");
+      return;
+    }
+
+    for (const b of broken) {
+      const where = b.owners.length
+        ? b.owners.map((o) => `${o.page}.${o.prop}`).join(", ")
+        : "(not from a generated page object)";
+      const issue = b.issue === "ambiguous" ? "matches more than one element" : "element not found";
+      const tests = b.tests.slice(0, 3).map((t) => t.title).join(", ") + (b.tests.length > 3 ? ", …" : "");
+      console.log(`✖ ${where}`);
+      console.log(`    locator: ${b.locator}`);
+      console.log(`    ${issue} · ${b.tests.length} test(s): ${tests}`);
+    }
+  });
+  
 program.parseAsync().catch((err: Error) => {
   console.error(`✖ ${err.message.split("\n")[0]}`);
   process.exit(1);

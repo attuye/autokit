@@ -11,6 +11,8 @@ export interface TestRecord {
   retries: number;
   durationMs: number;
   error?: string;
+  locator?: string;                         // locator from the error, if any
+  locatorIssue?: "not-found" | "ambiguous"; // only set for locator problems
 }
 
 export interface RunRecord {
@@ -25,6 +27,17 @@ export interface FlakyReporterOptions {
 }
 
 const stripAnsi = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
+const LOCATOR_LINE = /^\s*Locator: (.+)$/m;
+const WAITING_LINE = /waiting for (.+)$/m;
+
+// Distinguishes "the locator is broken" from "the element was found but the assertion failed"
+function locatorFailure(msg: string): { locator: string; issue: "not-found" | "ambiguous" } | undefined {
+  const locator = (msg.match(LOCATOR_LINE) ?? msg.match(WAITING_LINE))?.[1]?.trim();
+  if (!locator) return undefined;
+  if (/strict mode violation/i.test(msg)) return { locator, issue: "ambiguous" };
+  if (/element\(s\) not found/i.test(msg) || /locator\.\w+: .*timeout/i.test(msg)) return { locator, issue: "not-found" };
+  return undefined;
+}
 
 export default class FlakyReporter implements Reporter {
   private historyFile: string;
@@ -54,6 +67,8 @@ export default class FlakyReporter implements Reporter {
     const title = test.titlePath().slice(3).join(" › ");
     const key = `${project}|${file}|${title}`;
     const prev = this.tests.get(key);
+    const fullError = stripAnsi(result.errors.map((e) => e.message ?? "").join("\n"));
+    const broken = fullError ? locatorFailure(fullError) : undefined;
 
     this.tests.set(key, {
       key, title, file, project,
@@ -63,6 +78,8 @@ export default class FlakyReporter implements Reporter {
       error: result.error?.message
         ? stripAnsi(result.error.message).split("\n")[0].slice(0, 300)
         : prev?.error,
+      locator: broken?.locator,
+      locatorIssue: broken?.issue,
     });
   }
 

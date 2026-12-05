@@ -13,6 +13,7 @@ export interface GenerateOptions {
   authFile?: string;
   ai?: boolean;
   timeout?: number;
+  failOnRedirect?: boolean;
 }
 
 export interface GenerateResult {
@@ -24,6 +25,8 @@ export interface GenerateResult {
   aiRenamed: number;
   flows: number;
   warnings: string[];
+  members: PageObjectMember[];
+  flowList: Flow[];
 }
 
 function actionKind(el: RawElement): ActionKind | null {
@@ -35,7 +38,7 @@ function actionKind(el: RawElement): ActionKind | null {
   return null;
 }
 
-function classNameFromUrl(url: string): string {
+export function classNameFromUrl(url: string): string {
   const last = new URL(url).pathname.split("/").filter(Boolean).pop() ?? "home";
   const parts = last.replace(/\.\w+$/, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
   const base = parts.map((p) => p[0].toUpperCase() + p.slice(1).toLowerCase()).join("") || "Home";
@@ -72,7 +75,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
       });
     }
     return { members, skipped };
-  }, { headed: opts.headed, authFile: opts.authFile, timeout: opts.timeout });
+  }, { headed: opts.headed, authFile: opts.authFile, timeout: opts.timeout, failOnRedirect: opts.failOnRedirect });
 
   // Optional AI refinement, after the browser is closed
   let flows: Flow[] = [];
@@ -94,5 +97,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     aiRenamed,
     flows: flows.length,
     warnings,
+    members,
+    flowList: flows,
   };
 }

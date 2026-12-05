@@ -209,6 +209,97 @@ program
     }
   });
 
+program
+  .command("gen-ui")
+  .description("Generate page objects for several pages from a config file")
+  .option("-c, --config <file>", "UI config file", "autokit.ui.json")
+  .option("-o, --out <dir>", "output folder", "tests/ui")
+  .option("--ai", "use AI for every page (overrides the config)")
+  .option("--headed", "show the browser while scanning")
+  .option("--force", "overwrite existing spec files")
+  .action(async (opts: { config: string; out: string; ai?: boolean; headed?: boolean; force?: boolean }) => {
+    const { loadUiConfig } = await import("../modules/ui/config.js");
+    const { generateUi } = await import("../modules/ui/generateUi.js");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname, join } = await import("node:path");
+
+    const pages = await loadUiConfig(opts.config, { ai: opts.ai });
+    const { files, outcomes } = await generateUi(pages, { headed: opts.headed });
+
+    const { generateFixtures } = await import("../modules/ui/fixturesGen.js");
+    const fixtures = generateFixtures(outcomes);
+    if (fixtures) files.push(fixtures);
+
+    const { generateSpecs } = await import("../modules/ui/specGen.js");
+    const specs = generateSpecs(outcomes);
+    files.push(...specs);
+
+    const { existsSync } = await import("node:fs");
+    for (const f of files) {
+      const target = join(opts.out, f.path);
+      if (f.overwrite === false && existsSync(target) && !opts.force) {
+        console.error(`• kept ${target} (exists; use --force to overwrite)`);
+        continue;
+      }
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, f.content, "utf8");
+    }
+
+    console.error("");
+    for (const o of outcomes) {
+      if (o.error) {
+        console.error(`✖ ${o.page.name}  ${o.page.url}\n    ${o.error}`);
+        continue;
+      }
+      const r = o.result!;
+      const ai = o.page.ai ? ` · AI: ${r.aiRenamed} renamed, ${r.flows} flows` : "";
+      console.error(`✔ ${o.page.name}  ${r.total} elements · ${r.notUnique} need review${ai}`);
+      for (const w of r.warnings) console.error(`    ⚠ ${w}`);
+    }
+
+    const failed = outcomes.filter((o) => o.error).length;
+    if (failed && fixtures) {
+      console.error("⚠ fixtures.ts only includes pages generated in this run; specs using a failed page won't compile.");
+    }
+
+    const pageCount = outcomes.filter((o) => o.result).length;
+    console.error(`\n${pageCount} page objects${fixtures ? " + fixtures.ts" : ""} + ${specs.length} specs → ${opts.out}${failed ? ` · ${failed} failed` : ""}`);
+
+    console.error(`\n${files.length} page objects written to ${join(opts.out, "pages")}${failed ? ` · ${failed} failed` : ""}`);
+    if (failed) process.exitCode = 1;
+  });
+
+program
+  .command("gen-k6")
+  .description("Generate k6 performance scripts from an OpenAPI spec")
+  .argument("<spec>", "OpenAPI file path or URL (JSON or YAML)")
+  .option("-o, --out <dir>", "output folder", "perf")
+  .option("--base-url-env <name>", "env variable that overrides the base URL")
+  .option("--force", "overwrite existing scenario files")
+  .option("--p95 <ms>", "default p95 response time budget in ms", "500")
+  .option("--error-rate <rate>", "default max error rate (0.01 = 1%)", "0.01")
+  .action(async (spec: string, opts: { out: string; baseUrlEnv?: string; force?: boolean, p95?: string, errorRate?: string }) => {
+    const { loadSpec } = await import("../modules/api/loader.js");
+    const { defaultEnvVar } = await import("../modules/api/clientGen.js");
+    const { generateK6Client } = await import("../modules/perf/k6ClientGen.js");
+    const { generateK6Scenarios } = await import("../modules/perf/k6ScenarioGen.js");
+    const { generateK6Checks } = await import("../modules/perf/k6ChecksGen.js");
+    const { writeOutputs } = await import("../core/writeOutputs.js");
+    const budget = { p95Ms: Number(opts.p95), errorRate: Number(opts.errorRate) };
+
+    const api = await loadSpec(spec);
+    const envVar = opts.baseUrlEnv ?? defaultEnvVar(api.title);
+    console.error(`${api.title} ${api.version} · ${api.operations.length} operations`);
+
+    await writeOutputs(
+      [...generateK6Client(api, envVar, budget), generateK6Checks(api), ...generateK6Scenarios(api)],
+      opts.out,
+      { force: opts.force }
+    );
+    console.error(`ℹ Run: k6 run -e ${envVar}=<url> -e PROFILE=smoke|load|stress|spike|soak <script>.ts  (needs k6 v1.0+)`);
+    console.error("ℹ Editor types: npm i -D @types/k6");
+  });
+
 program.parseAsync().catch((err: Error) => {
   console.error(`✖ ${err.message.split("\n")[0]}`);
   process.exit(1);

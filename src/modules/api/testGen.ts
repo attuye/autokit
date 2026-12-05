@@ -15,7 +15,7 @@ const successStatus = (op: ApiOperation) =>
 const documented = (op: ApiOperation, codes: string[]) =>
     codes.find((c) => op.responses.some((r) => r.status === c));
 
-function pathSample(p: ApiParam): unknown {
+export function pathSample(p: ApiParam): unknown {
     const v = sampleValue(p.schema, p.name);
     if (v !== null && v !== "" && typeof v !== "object") return v;
     return p.schema?.type === "integer" || p.schema?.type === "number" ? 1 : "sample";
@@ -24,7 +24,7 @@ function pathSample(p: ApiParam): unknown {
 const unlikely = (s?: Schema) =>
     s?.type === "integer" || s?.type === "number" ? 999999999 : "autokit-does-not-exist";
 
-function querySample(params: ApiParam[]): Record<string, unknown> {
+export function querySample(params: ApiParam[]): Record<string, unknown> {
     const q: Record<string, unknown> = {};
     for (const p of params) {
         // Only fill what's required or has a documented default/example

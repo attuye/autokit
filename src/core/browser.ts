@@ -5,6 +5,7 @@ export interface PageOptions {
   headed?: boolean;
   authFile?: string;
   timeout?: number;
+  failOnRedirect?: boolean;
 }
 
 export async function withPage<T>(
@@ -24,19 +25,21 @@ export async function withPage<T>(
     await page.goto(url, { waitUntil: "load", timeout });
     // Give dynamic content a moment to settle, but don't fail if the network never goes idle
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
-    warnIfRedirected(url, page.url());
+        if (isRedirected(url, page.url())) {
+      const msg = `Redirected to ${page.url()}. If that's a login page, your session is missing or expired.`;
+      if (opts.failOnRedirect) throw new Error(`${msg} Run "autokit login" and check the auth path in your config.`);
+      console.error(`⚠ ${msg}`);
+    }
     return await fn(page);
   } finally {
     await browser.close();
   }
 }
 
-function warnIfRedirected(requested: string, actual: string) {
+function isRedirected(requested: string, actual: string): boolean {
   const norm = (u: string) => {
     const x = new URL(u);
     return x.origin + x.pathname.replace(/\/$/, "");
   };
-  if (norm(requested) !== norm(actual)) {
-    console.error(`⚠ Redirected to ${actual}. If that's a login page, your session is missing or expired.`);
-  }
+  return norm(requested) !== norm(actual);
 }

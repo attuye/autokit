@@ -1,0 +1,9 @@
+{
+  "baseUrl": "https://the-internet.herokuapp.com",
+  "auth": ".autokit/auth.json",
+  "pages": [
+    { "name": "LoginPage", "path": "/login", "root": "form", "auth": false, "ai": true },
+    { "name": "SecurePage", "path": "/secure" },
+    { "name": "CheckboxesPage", "path": "/checkboxes", "auth": false }
+  ]
+}

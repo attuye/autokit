@@ -234,6 +234,10 @@ program
     const specs = generateSpecs(outcomes);
     files.push(...specs);
 
+    const { buildFingerprints, readFingerprints, FINGERPRINTS_PATH } = await import("../modules/ui/fingerprints.js");
+    const existing = await readFingerprints(join(opts.out, FINGERPRINTS_PATH));
+    files.push(buildFingerprints(outcomes, existing));
+
     const { existsSync } = await import("node:fs");
     for (const f of files) {
       const target = join(opts.out, f.path);
@@ -264,8 +268,6 @@ program
 
     const pageCount = outcomes.filter((o) => o.result).length;
     console.error(`\n${pageCount} page objects${fixtures ? " + fixtures.ts" : ""} + ${specs.length} specs → ${opts.out}${failed ? ` · ${failed} failed` : ""}`);
-
-    console.error(`\n${files.length} page objects written to ${join(opts.out, "pages")}${failed ? ` · ${failed} failed` : ""}`);
     if (failed) process.exitCode = 1;
   });
 

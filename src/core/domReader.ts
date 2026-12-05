@@ -12,6 +12,8 @@ export interface RawElement {
   id: string;
   nameAttr: string;
   text: string;
+  form: string;    // closest form's id, action or name
+  heading: string; // nearest heading/legend in the element's section
 }
 
 // Plain JS string on purpose: tsx/esbuild injects helpers into
@@ -118,8 +120,16 @@ const COLLECT_SCRIPT = `(root) => {
       || clean(el.getAttribute("title"))
       || placeholder;
 
+    const formEl = el.closest("form");
+    const form = formEl
+      ? (formEl.id || formEl.getAttribute("action") || formEl.getAttribute("name") || "form")
+      : "";
+    const box = el.closest("fieldset, [role=dialog], dialog, section, article, form, main");
+    const headingEl = box ? box.querySelector("legend, h1, h2, h3, h4, h5, h6") : null;
+    const heading = headingEl ? clean(headingEl.textContent) : "";
+
     results.push({
-      tag, type, role, name, label, placeholder, text,
+      tag, type, role, name, label, placeholder, text, form, heading,
       testId: el.getAttribute("data-testid") || "",
       dataTest: el.getAttribute("data-test") || el.getAttribute("data-cy") || "",
       id: el.id || "",

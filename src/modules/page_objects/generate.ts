@@ -4,6 +4,7 @@ import { pickLocator } from "../../core/locators.js";
 import { refineWithAI } from "./aiRefine.js";
 import { actionName, NameRegistry, propertyName } from "./naming.js";
 import { renderPageObject, type ActionKind, type Flow, type PageObjectMember } from "./template.js";
+import { fingerprintOf } from "../../core/fingerprint.js";
 
 export interface GenerateOptions {
   url: string;
@@ -71,6 +72,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
         unique: picked.unique,
         role: el.role,
         label: el.name || el.label || el.placeholder || el.text,
+        fingerprint: fingerprintOf(el),
         action: kind ? { kind, name: methods.unique(actionName(kind, prop)) } : null,
       });
     }

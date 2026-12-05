@@ -22,7 +22,10 @@ export async function withPage<T>(
     const context = await browser.newContext({ storageState: opts.authFile });
     const page = await context.newPage();
     const timeout = opts.timeout ?? 60_000;
-    await page.goto(url, { waitUntil: "load", timeout });
+        const response = await page.goto(url, { waitUntil: "load", timeout });
+    if (response && response.status() >= 400) {
+      throw new Error(`${url} returned HTTP ${response.status()}`);
+    }
     // Give dynamic content a moment to settle, but don't fail if the network never goes idle
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
         if (isRedirected(url, page.url())) {

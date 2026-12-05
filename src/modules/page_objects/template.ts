@@ -1,4 +1,5 @@
 export type ActionKind = "fill" | "click" | "check" | "select";
+import type { Fingerprint } from "../../core/fingerprint.js";
 
 export interface PageObjectMember {
   prop: string;
@@ -7,6 +8,7 @@ export interface PageObjectMember {
   role: string | null;
   label: string;
   action: { kind: ActionKind; name: string } | null;
+  fingerprint?: Fingerprint;
 }
 
 export interface Flow {

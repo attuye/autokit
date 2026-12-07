@@ -31,7 +31,7 @@ const LOCATOR_LINE = /^\s*Locator: (.+)$/m;
 const WAITING_LINE = /waiting for (.+)$/m;
 
 // Distinguishes "the locator is broken" from "the element was found but the assertion failed"
-function locatorFailure(msg: string): { locator: string; issue: "not-found" | "ambiguous" } | undefined {
+export function locatorFailure(msg: string): { locator: string; issue: "not-found" | "ambiguous" } | undefined {
   const locator = (msg.match(LOCATOR_LINE) ?? msg.match(WAITING_LINE))?.[1]?.trim();
   if (!locator) return undefined;
   if (/strict mode violation/i.test(msg)) return { locator, issue: "ambiguous" };

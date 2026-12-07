@@ -31,21 +31,23 @@ export async function readFingerprints(file: string): Promise<FingerprintFile | 
   }
 }
 
-export function buildFingerprints(outcomes: PageOutcome[], existing?: FingerprintFile): UiFile {
+// Pages scanned now get fresh records; pages not scanned (or failed) keep theirs; pages removed from the config are dropped
+export function buildFingerprints(outcomes: PageOutcome[], existing: FingerprintFile | undefined, configPages: string[]): UiFile {
   const now = new Date().toISOString();
+  const byName = new Map(outcomes.map((o) => [o.page.name, o]));
   const pages: Record<string, PageRecord> = {};
 
-  for (const o of outcomes) {
-    if (o.result) {
+  for (const name of configPages) {
+    const o = byName.get(name);
+    if (o?.result) {
       const elements: Record<string, ElementRecord> = {};
       for (const m of o.result.members) {
         if (m.fingerprint) elements[m.prop] = { locator: m.locatorCode, fingerprint: m.fingerprint };
       }
-      pages[o.page.name] = { url: o.page.url, root: o.page.root, auth: !!o.page.authFile, generatedAt: now, elements };
-    } else if (existing?.pages[o.page.name]) {
-      pages[o.page.name] = existing.pages[o.page.name]; // page failed this run: keep the last good record
+      pages[name] = { url: o.page.url, root: o.page.root, auth: !!o.page.authFile, generatedAt: now, elements };
+    } else if (existing?.pages[name]) {
+      pages[name] = existing.pages[name];
     }
-    // Pages no longer in the config are dropped
   }
 
   return { path: FINGERPRINTS_PATH, content: JSON.stringify({ version: 1, pages }, null, 2) + "\n" };

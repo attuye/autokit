@@ -22,29 +22,37 @@ export async function generateUi(
 ): Promise<{ files: UiFile[]; outcomes: PageOutcome[] }> {
     const files: UiFile[] = [];
     const outcomes: PageOutcome[] = [];
+    if (!pages.length) return { files, outcomes };
 
-    for (const page of pages) {
-        console.error(`… ${page.name}  ${page.url}`);
-        try {
-            const result = await generatePageObject({
-                url: page.url,
-                className: page.name,
-                root: page.root,
-                authFile: page.authFile,
-                ai: page.ai,
-                headed: opts.headed,
-                timeout: page.timeout,
-                failOnRedirect: true,
-                previous: opts.previous?.pages[page.name]?.elements,
-            });
-            if (result.total === 0) {
-                throw new Error("No interactive elements found. Check the URL, the root selector, or whether the page needs login.");
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch({ headless: !opts.headed }); // once for the whole run
+    try {
+        for (const page of pages) {
+            console.error(`… ${page.name}  ${page.url}`);
+            try {
+                const result = await generatePageObject({
+                    url: page.url,
+                    className: page.name,
+                    root: page.root,
+                    authFile: page.authFile,
+                    ai: page.ai,
+                    headed: opts.headed,
+                    timeout: page.timeout,
+                    failOnRedirect: true,
+                    previous: opts.previous?.pages[page.name]?.elements,
+                    browser,
+                });
+                if (result.total === 0) {
+                    throw new Error("No interactive elements found. Check the URL, the root selector, or whether the page needs login.");
+                }
+                files.push({ path: `pages/${page.name}.ts`, content: HEADER + result.code });
+                outcomes.push({ page, result });
+            } catch (err) {
+                outcomes.push({ page, error: (err as Error).message.split("\n")[0] });
             }
-            files.push({ path: `pages/${page.name}.ts`, content: HEADER + result.code });
-            outcomes.push({ page, result });
-        } catch (err) {
-            outcomes.push({ page, error: (err as Error).message.split("\n")[0] });
         }
+    } finally {
+        await browser.close();
     }
     return { files, outcomes };
 }

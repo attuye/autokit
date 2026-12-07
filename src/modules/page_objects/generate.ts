@@ -5,6 +5,7 @@ import { refineWithAI } from "./aiRefine.js";
 import { actionName, NameRegistry, propertyName } from "./naming.js";
 import { renderPageObject, type ActionKind, type Flow, type PageObjectMember } from "./template.js";
 import { fingerprintOf } from "../../core/fingerprint.js";
+import type { Browser } from "playwright";
 
 export interface GenerateOptions {
   url: string;
@@ -16,6 +17,7 @@ export interface GenerateOptions {
   timeout?: number;
   failOnRedirect?: boolean;
   previous?: import("./stableNames.js").PreviousElements;
+  browser?: Browser;
 }
 
 export interface GenerateResult {
@@ -79,7 +81,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
       });
     }
     return { members, skipped };
-  }, { headed: opts.headed, authFile: opts.authFile, timeout: opts.timeout, failOnRedirect: opts.failOnRedirect });
+  }, { headed: opts.headed, authFile: opts.authFile, timeout: opts.timeout, failOnRedirect: opts.failOnRedirect, browser: opts.browser });
 
   // Optional AI refinement, after the browser is closed
   let flows: Flow[] = [];

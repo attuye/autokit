@@ -216,47 +216,65 @@ program
 
 program
   .command("gen-ui")
-  .description("Generate page objects for several pages from a config file")
+  .description("Generate page objects, fixtures, specs and fingerprints for many pages from a config file")
   .option("-c, --config <file>", "UI config file", "autokit.ui.json")
   .option("-o, --out <dir>", "output folder", "tests/ui")
+  .option("--only <names>", "only these pages, comma-separated, e.g. LoginPage,SecurePage")
+  .option("--new", "only pages that don't have a page object yet")
   .option("--ai", "use AI for every page (overrides the config)")
-  .option("--headed", "show the browser while scanning")
   .option("--force", "overwrite existing spec files")
   .option("--fresh-names", "ignore previous names and name every element from scratch")
-  .action(async (opts: { config: string; out: string; ai?: boolean; headed?: boolean; force?: boolean; freshNames?: boolean }) => {
+  .option("--headed", "show the browser while scanning")
+  .action(async (opts: {
+    config: string; out: string; only?: string; new?: boolean;
+    ai?: boolean; force?: boolean; freshNames?: boolean; headed?: boolean;
+  }) => {
+    const { existsSync } = await import("node:fs");
+    const { join } = await import("node:path");
     const { loadUiConfig } = await import("../modules/ui/config.js");
     const { generateUi } = await import("../modules/ui/generateUi.js");
-    const { mkdir, writeFile } = await import("node:fs/promises");
-    const { dirname, join } = await import("node:path");
-
-    const pages = await loadUiConfig(opts.config, { ai: opts.ai });
+    const { generateFixtures } = await import("../modules/ui/fixturesGen.js");
+    const { generateSpecs } = await import("../modules/ui/specGen.js");
     const { buildFingerprints, readFingerprints, FINGERPRINTS_PATH } = await import("../modules/ui/fingerprints.js");
+    const { writeOutputs } = await import("../core/writeOutputs.js");
+
+    const allPages = await loadUiConfig(opts.config, { ai: opts.ai });
+    const pageObjectPath = (name: string) => join(opts.out, "pages", `${name}.ts`);
+
+    // 1. Which pages to scan in this run
+    let pages = allPages;
+    if (opts.only) {
+      const wanted = opts.only.split(",").map((s) => s.trim()).filter(Boolean);
+      const unknown = wanted.filter((w) => !allPages.some((p) => p.name === w));
+      if (unknown.length) throw new Error(`Not in ${opts.config}: ${unknown.join(", ")}`);
+      pages = allPages.filter((p) => wanted.includes(p.name));
+    }
+    if (opts.new) pages = pages.filter((p) => !existsSync(pageObjectPath(p.name)));
+    if (!pages.length) {
+      console.error("Nothing to generate: every selected page already has a page object.");
+      return;
+    }
+    if (pages.length < allPages.length) console.error(`Scanning ${pages.length} of ${allPages.length} page(s)`);
+
+    // 2. Scan
     const existing = await readFingerprints(join(opts.out, FINGERPRINTS_PATH));
     const { files, outcomes } = await generateUi(pages, {
       headed: opts.headed,
       previous: opts.freshNames ? undefined : existing,
     });
 
-    const { generateFixtures } = await import("../modules/ui/fixturesGen.js");
-    const fixtures = generateFixtures(outcomes);
+    // 3. Fixtures, specs, fingerprints
+    const generated = new Set(outcomes.filter((o) => o.result).map((o) => o.page.name));
+    const withPageObject = allPages.map((p) => p.name).filter((n) => generated.has(n) || existsSync(pageObjectPath(n)));
+    const fixtures = generateFixtures(withPageObject);
     if (fixtures) files.push(fixtures);
-
-    const { generateSpecs } = await import("../modules/ui/specGen.js");
     const specs = generateSpecs(outcomes);
     files.push(...specs);
-    files.push(buildFingerprints(outcomes, existing));
+    files.push(buildFingerprints(outcomes, existing, allPages.map((p) => p.name)));
 
-    const { existsSync } = await import("node:fs");
-    for (const f of files) {
-      const target = join(opts.out, f.path);
-      if (f.overwrite === false && existsSync(target) && !opts.force) {
-        console.error(`• kept ${target} (exists; use --force to overwrite)`);
-        continue;
-      }
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, f.content, "utf8");
-    }
+    await writeOutputs(files, opts.out, { force: opts.force });
 
+    // 4. Summary
     console.error("");
     for (const o of outcomes) {
       if (o.error) {
@@ -270,14 +288,15 @@ program
       for (const w of r.warnings) console.error(`    ⚠ ${w}`);
     }
 
-    const failed = outcomes.filter((o) => o.error).length;
-    if (failed && fixtures) {
-      console.error("⚠ fixtures.ts only includes pages generated in this run; specs using a failed page won't compile.");
+    const failed = outcomes.filter((o) => o.error);
+    const missing = failed.filter((o) => !existsSync(pageObjectPath(o.page.name)));
+    if (missing.length) {
+      console.error(`⚠ No page object for ${missing.map((o) => o.page.name).join(", ")}: specs using it won't compile.`);
+    } else if (failed.length) {
+      console.error("ℹ Failed pages keep their previous page object.");
     }
-
-    const pageCount = outcomes.filter((o) => o.result).length;
-    console.error(`\n${pageCount} page objects${fixtures ? " + fixtures.ts" : ""} + ${specs.length} specs → ${opts.out}${failed ? ` · ${failed} failed` : ""}`);
-    if (failed) process.exitCode = 1;
+    console.error(`\n${generated.size} page object(s)${fixtures ? " + fixtures.ts" : ""} + ${specs.length} spec(s) → ${opts.out}${failed.length ? ` · ${failed.length} failed` : ""}`);
+    if (failed.length) process.exitCode = 1;
   });
 
 program
@@ -442,6 +461,71 @@ program
   .action(async (opts: { yes?: boolean; baseUrl?: string; pages?: string; loginPath?: string; ai?: boolean; force?: boolean }) => {
     const { runInit } = await import("../modules/init/init.js");
     await runInit({ ...opts, cwd: process.cwd() });
+  });
+
+program
+  .command("crawl")
+  .description("Discover pages by following same-site links, and add them to autokit.ui.json")
+  .argument("<url>", "page to start from")
+  .option("--max-pages <n>", "stop after this many pages", "20")
+  .option("--depth <n>", "how many clicks away from the start page", "2")
+  .option("-a, --auth <file>", "session file for pages behind login")
+  .option("-c, --config <file>", "config to add the pages to", "autokit.ui.json")
+  .option("--scope <path>", "only follow links under this path, e.g. /app", "/")
+  .option("--include <regex>", "only add paths matching this pattern")
+  .option("--exclude <regex>", "skip paths matching this pattern")
+  .option("--dry-run", "only list what was found; don't change the config")
+  .option("--headed", "show the browser while crawling")
+  .action(async (url: string, opts: {
+    maxPages: string; depth: string; auth?: string; config: string; scope: string;
+    include?: string; exclude?: string; dryRun?: boolean; headed?: boolean;
+  }) => {
+    const { crawl } = await import("../modules/crawl/crawl.js");
+    const { mergeIntoConfig } = await import("../modules/crawl/mergeConfig.js");
+    const { readJson } = await import("../modules/doctor/checks.js");
+    const { writeFileSync } = await import("node:fs");
+
+    const origin = new URL(url).origin;
+    const result = await crawl(url, {
+      maxPages: Number(opts.maxPages),
+      maxDepth: Number(opts.depth),
+      authFile: opts.auth,
+      headed: opts.headed,
+      scope: {
+        origin,
+        pathPrefix: opts.scope,
+        include: opts.include ? new RegExp(opts.include) : undefined,
+        exclude: opts.exclude ? new RegExp(opts.exclude) : undefined,
+      },
+      onPage: (p) => {
+        const similar = p.similar ? `  (+${p.similar} similar)` : "";
+        const login = p.isLogin ? "  [login page]" : "";
+        console.log(`✔ ${p.template.padEnd(28)} · ${String(p.elements).padStart(3)} elements  ${JSON.stringify(p.title)}${login}${similar}`);
+      },
+    });
+
+    // "+N similar" is only known at the end, so repeat the templates that had siblings
+    for (const p of result.pages.filter((x) => x.similar)) console.log(`  ${p.template}: +${p.similar} similar page(s) not visited`);
+
+    const skipped = Object.entries(result.skipped).map(([reason, n]) => `${n} ${reason}`).join(" · ");
+    if (skipped) console.log(`\nSkipped: ${skipped}`);
+    for (const note of result.notes) console.log(`  ${note}`);
+
+    if (opts.dryRun) {
+      console.log(`\n${result.pages.length} page(s) found (dry run: config not changed)`);
+      return;
+    }
+    if (!result.pages.length) {
+      console.log("\nNo pages found: nothing to add.");
+      return;
+    }
+
+    const { config, added } = mergeIntoConfig(readJson(opts.config), result.pages, origin, opts.auth);
+    writeFileSync(opts.config, JSON.stringify(config, null, 2) + "\n");
+    console.log(added.length
+      ? `\n✔ Added ${added.length} page(s) to ${opts.config}: ${added.map((p) => p.name).join(", ")}`
+      : `\nAll found pages were already in ${opts.config}.`);
+    console.log(`Review ${opts.config}, then run: autokit gen-ui`);
   });
 
 program.parseAsync().catch((err: Error) => {

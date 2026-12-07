@@ -332,7 +332,7 @@ autokit heal --fingerprints tests/ui/pages/fingerprints.json
 ```
 
 ```
-✔ LoginPage.loginButton   confidence 64%
+✔ LoginPage.loginButton   confidence 71%
     broken: getByRole('button', { name: 'Sign in' })
     fix:    getByRole("button", { name: "Login" })
     same: role, form, tag

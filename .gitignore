@@ -7,3 +7,4 @@ generated/
 .autokit/
 auth.json
 test-results/
+test/.tmp/

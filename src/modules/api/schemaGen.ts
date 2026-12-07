@@ -11,14 +11,16 @@ export function responseSchemaKey(op: ApiOperation): string | undefined {
     return r?.schema ? `${op.id}:${r.status}` : undefined;
 }
 
-// Make spec schemas safe for Ajv
-function sanitize(s: unknown): unknown {
-    if (Array.isArray(s)) return s.map(sanitize);
+// Make spec schemas safe for Ajv, and cut self-references so they can be serialized
+function sanitize(s: unknown, ancestors: Set<object> = new Set()): unknown {
     if (!s || typeof s !== "object") return s;
+    if (ancestors.has(s)) return {}; // self-reference: accept anything from here down
+    const inner = new Set(ancestors).add(s);
+    if (Array.isArray(s)) return s.map((x) => sanitize(x, inner));
     const o = s as Record<string, unknown>;
-    if (typeof o.$ref === "string") return {}; // unresolved circular ref: accept anything here
+    if (typeof o.$ref === "string") return {};
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(o)) out[k] = sanitize(v);
+    for (const [k, v] of Object.entries(o)) out[k] = sanitize(v, inner);
     if (out.nullable === true && typeof out.type === "string") out.type = [out.type, "null"];
     return out;
 }

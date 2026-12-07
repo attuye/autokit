@@ -55,7 +55,8 @@ function readResponses(responses: Obj): ApiResponse[] {
 export async function loadSpec(source: string): Promise<ApiSpec> {
     let api: Obj;
     try {
-        api = (await SwaggerParser.dereference(source, { dereference: { circular: "ignore" } })) as Obj;
+        // Resolve every $ref; self-referencing schemas become real object cycles that our generators handle safely
+        api = (await SwaggerParser.dereference(source, { dereference: { circular: true } })) as Obj;
     } catch (err) {
         const msg = (err as Error).message;
         if (msg.includes(source) || /ENOENT|ECONNREFUSED|ENOTFOUND/.test(msg)) {

@@ -16,20 +16,22 @@ function sampleString(s: Schema, name: string): string {
   return v;
 }
 
-export function sampleValue(schema: Schema | undefined, propName = "", depth = 0): unknown {
+export function sampleValue(schema: Schema | undefined, propName = "", depth = 0, seen: Set<Schema> = new Set()): unknown {
   if (!schema || depth > 5) return null;
-  if (schema.$ref) return {}; // circular reference left unresolved by the loader
+  if (seen.has(schema)) return undefined; // self-reference: leave it out instead of nesting forever
+  if (schema.$ref) return {};             // unresolved reference
   if (schema.example !== undefined) return schema.example;
   if (Array.isArray(schema.examples) && schema.examples.length) return schema.examples[0];
   if (schema.default !== undefined) return schema.default;
   if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
   if (schema.const !== undefined) return schema.const;
 
+  const inner = new Set(seen).add(schema);
   const variant = schema.oneOf?.[0] ?? schema.anyOf?.[0];
-  if (variant) return sampleValue(variant, propName, depth + 1);
+  if (variant) return sampleValue(variant, propName, depth + 1, inner);
   if (Array.isArray(schema.allOf)) {
     return Object.assign({}, ...schema.allOf.map((s: Schema) => {
-      const v = sampleValue(s, propName, depth + 1);
+      const v = sampleValue(s, propName, depth + 1, inner);
       return v && typeof v === "object" && !Array.isArray(v) ? v : {};
     }));
   }
@@ -40,12 +42,16 @@ export function sampleValue(schema: Schema | undefined, propName = "", depth = 0
     case "integer": return schema.minimum ?? 1;
     case "number": return schema.minimum ?? 1.5;
     case "boolean": return true;
-    case "array": return [sampleValue(schema.items, propName, depth + 1)];
+    case "array": {
+      const item = sampleValue(schema.items, propName, depth + 1, inner);
+      return item === undefined ? [] : [item];
+    }
     case "object": {
       const obj: Record<string, unknown> = {};
       for (const [key, prop] of Object.entries<Schema>(schema.properties ?? {})) {
-        if (prop.readOnly) continue; // server-generated fields don't belong in requests
-        obj[key] = sampleValue(prop, key, depth + 1);
+        if (prop.readOnly) continue;
+        const v = sampleValue(prop, key, depth + 1, inner);
+        if (v !== undefined) obj[key] = v;
       }
       return obj;
     }

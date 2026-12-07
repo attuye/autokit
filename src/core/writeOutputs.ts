@@ -8,15 +8,19 @@ export interface OutputFile {
   overwrite?: boolean; // default true; user-owned files set false
 }
 
-export async function writeOutputs(files: OutputFile[], outDir: string, opts: { force?: boolean } = {}): Promise<void> {
+export async function writeOutputs(
+  files: OutputFile[],
+  outDir: string,
+  opts: { force?: boolean; quiet?: boolean } = {}
+): Promise<void> {
   for (const f of files) {
     const target = join(outDir, f.path);
     if (f.overwrite === false && existsSync(target) && !opts.force) {
-      console.error(`• kept ${target} (exists; use --force to overwrite)`);
+      if (!opts.quiet) console.error(`• kept ${target} (exists; use --force to overwrite)`);
       continue;
     }
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, f.content, "utf8");
-    console.error(`✔ ${target}`);
+    if (!opts.quiet) console.error(`✔ ${target}`);
   }
 }

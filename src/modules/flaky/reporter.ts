@@ -80,18 +80,21 @@ export default class FlakyReporter implements Reporter {
     const prev = this.tests.get(key);
     const fullError = stripAnsi(result.errors.map((e) => e.message ?? "").join("\n"));
     const broken = fullError ? locatorFailure(fullError) : undefined;
+    const status = fullError ? httpStatusOf(fullError) : undefined;
 
     this.tests.set(key, {
       key, title, file, project,
       outcome: test.outcome(),
       retries: result.retry,
       durationMs: (prev?.durationMs ?? 0) + result.duration,
-      error: result.error?.message
-        ? stripAnsi(result.error.message).split("\n")[0].slice(0, 300)
-        : prev?.error,
+      error: (() => {
+        const first = result.error?.message ? stripAnsi(result.error.message).split("\n")[0] : undefined;
+        if (status) return `HTTP ${status.received} (expected ${status.expected})${first ? `: ${first}` : ""}`.slice(0, 300);
+        return first?.slice(0, 300) ?? prev?.error;
+      })(),
+      httpStatus: status,
       locator: broken?.locator,
       locatorIssue: broken?.issue,
-      httpStatus: fullError ? httpStatusOf(fullError) : undefined,
     });
   }
 

@@ -1,8 +1,9 @@
-export type FailureCategory = "timeout" | "assertion" | "missing-file" | "config" | "network" | "other";
+export type FailureCategory = "timeout" | "assertion" | "http" | "missing-file" | "config" | "network" | "other";
 
 export const CATEGORY_LABEL: Record<FailureCategory, string> = {
   timeout: "timeout",
   assertion: "assertion failed",
+  http: "unexpected HTTP status",
   "missing-file": "missing file",
   config: "config/code error",
   network: "network error",
@@ -13,8 +14,9 @@ export const CATEGORY_LABEL: Record<FailureCategory, string> = {
 const RULES: [FailureCategory, RegExp][] = [
   ["missing-file", /ENOENT|no such file or directory/i],
   ["network", /net::ERR_|ECONNREFUSED|ENOTFOUND|ECONNRESET|ETIMEDOUT|socket hang up/i],
-  ["config", /browserType\.launch|Unsupported .*channel|Executable doesn't exist|Cannot find module|ReferenceError|SyntaxError|TypeError|is not a function/i],
+  ["config", /browserType\.launch|Unsupported .*channel|Executable doesn't exist|Cannot find module|ReferenceError|SyntaxError|TypeError|is not a function|was called with undefined/i],
   ["timeout", /timeout (of )?\d+ms exceeded|TimeoutError/i],
+  ["http", /^HTTP \d{3} \(expected \d{3}\)/],
   ["assertion", /expect\(|AssertionError/i],
 ];
 
@@ -39,7 +41,9 @@ export function groupFailures<T extends { category: FailureCategory; file: strin
     const byFile = t.category === "timeout" || t.category === "assertion";
     const key = byFile
       ? `${t.category}|${t.file}`
-      : `${t.category}|${(t.lastError ?? "").replace(/\d+/g, "N").slice(0, 120)}`;
+      : t.category === "http"
+        ? `http|${(t.lastError ?? "").slice(0, 23)}`  // "HTTP 404 (expected 200)"
+        : `${t.category}|${(t.lastError ?? "").replace(/\d+/g, "N").slice(0, 120)}`;
     const g = groups.get(key) ?? { category: t.category, file: byFile ? t.file : undefined, error: t.lastError, tests: [] };
     g.tests.push(t);
     groups.set(key, g);

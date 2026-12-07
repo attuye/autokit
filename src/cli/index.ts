@@ -571,6 +571,36 @@ program
     if (failed) console.log(`\n${rest.length} failure(s) not explained by a pattern${rest.length ? ": see autokit flaky, or the test report" : ""}`);
   });
 
+  program
+  .command("report")
+  .description("Create a shareable HTML report: latest run, analysis, flaky and slow tests")
+  .option("-f, --file <path>", "test history", ".autokit/runs.jsonl")
+  .option("-o, --out <file>", "where to write the report", ".autokit/report.html")
+  .option("--open", "open the report in your browser")
+  .action(async (opts: { file: string; out: string; open?: boolean }) => {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { basename, dirname, join, resolve } = await import("node:path");
+    const { loadRuns } = await import("../modules/flaky/analyze.js");
+    const { readJson } = await import("../modules/doctor/checks.js");
+    const { buildReportData } = await import("../modules/report/data.js");
+    const { renderReport } = await import("../modules/report/html.js");
+
+    const runs = await loadRuns(opts.file);
+    if (!runs.length) throw new Error(`No runs in ${opts.file}. Run your tests with the AutoKit reporter first.`);
+
+    const project = readJson<{ name?: string }>(join(process.cwd(), "package.json"))?.name ?? basename(process.cwd());
+    const file = resolve(opts.out);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, renderReport(buildReportData(runs, project)), "utf8");
+    console.log(`✔ Report written to ${file}`);
+
+    if (opts.open) {
+      const { exec } = await import("node:child_process");
+      const cmd = process.platform === "win32" ? `start "" "${file}"` : process.platform === "darwin" ? `open "${file}"` : `xdg-open "${file}"`;
+      exec(cmd);
+    }
+  });
+  
 program.parseAsync().catch((err: Error) => {
   console.error(`✖ ${err.message.split("\n")[0]}`);
   process.exit(1);

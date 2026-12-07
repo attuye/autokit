@@ -1,0 +1,87 @@
+import { analyzeRun, unexplained, type Finding } from "../analyze/patterns.js";
+import { analyze, type TestStats } from "../flaky/analyze.js";
+import { CATEGORY_LABEL, categorize, groupFailures } from "../flaky/categorize.js";
+import type { RunRecord, TestRecord } from "../flaky/reporter.js";
+import { slowTests, type SlowTest } from "../flaky/slow.js";
+
+export interface RunSummary {
+    startedAt: string;
+    status: string;
+    total: number;
+    passed: number;
+    flaky: number;
+    failed: number;
+    skipped: number;
+    passRate: number;   // (passed + flaky) / tests that ran
+    testTimeMs: number; // summed, not wall-clock
+}
+
+export interface FailureGroupView {
+    label: string;
+    file?: string;
+    error?: string;
+    tests: { title: string; file: string }[];
+}
+
+export interface ReportData {
+    project: string;
+    generatedAt: string;
+    run: RunSummary;
+    history: RunSummary[];
+    findings: Finding[];
+    unexplained: number;
+    failureGroups: FailureGroupView[];
+    flaky: TestStats[];
+    failing: TestStats[];
+    slow: SlowTest[];
+    tests: TestRecord[];
+}
+
+export function summarize(run: RunRecord): RunSummary {
+    const count = (o: TestRecord["outcome"]) => run.tests.filter((t) => t.outcome === o).length;
+    const passed = count("expected");
+    const flaky = count("flaky");
+    const failed = count("unexpected");
+    const skipped = count("skipped");
+    const ran = passed + flaky + failed;
+    return {
+        startedAt: run.startedAt,
+        status: run.status,
+        total: run.tests.length,
+        passed, flaky, failed, skipped,
+        passRate: ran ? (passed + flaky) / ran : 0,
+        testTimeMs: run.tests.reduce((sum, t) => sum + t.durationMs, 0),
+    };
+}
+
+export function buildReportData(runs: RunRecord[], project: string, now = new Date()): ReportData {
+    const run = runs[runs.length - 1];
+    const previous = runs.length > 1 ? runs[runs.length - 2] : undefined;
+    const findings = analyzeRun(run, previous);
+
+    const failed = run.tests.filter((t) => t.outcome === "unexpected");
+    const groups = groupFailures(failed.map((t) => ({ category: categorize(t.error), file: t.file, lastError: t.error, title: t.title })));
+
+    const stats = analyze(runs, 3);
+    const order = { unexpected: 0, flaky: 1, expected: 2, skipped: 3 } as const;
+
+    return {
+        project,
+        generatedAt: now.toISOString(),
+        run: summarize(run),
+        history: runs.slice(-20).map(summarize),
+        findings,
+        unexplained: unexplained(run, findings).length,
+        failureGroups: groups.map((g) => ({
+            label: CATEGORY_LABEL[g.category],
+            file: g.file,
+            error: g.error,
+            tests: g.tests.map((t) => ({ title: t.title, file: t.file })),
+        })),
+        flaky: stats.filter((s) => s.verdict === "flaky"),
+        failing: stats.filter((s) => s.verdict === "failing"),
+        slow: slowTests(runs).slice(0, 10),
+        // Failures first, then flaky, passed, skipped
+        tests: [...run.tests].sort((a, b) => order[a.outcome] - order[b.outcome] || a.title.localeCompare(b.title)),
+    };
+}

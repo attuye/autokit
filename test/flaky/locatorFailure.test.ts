@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locatorFailure } from "../../src/modules/flaky/reporter.js";
+import { locatorFailure, httpStatusOf } from "../../src/modules/flaky/reporter.js";
 
 describe("locatorFailure", () => {
   it("detects a toBeVisible failure on a missing element", () => {
@@ -52,5 +52,16 @@ describe("locatorFailure", () => {
 
   it("ignores errors without a locator", () => {
     expect(locatorFailure("Error: ENOENT: no such file or directory")).toBeUndefined();
+  });
+});
+
+describe("httpStatusOf", () => {
+  it("reads expected and received HTTP statuses", () => {
+    const msg = "Error: Pet not found\n\nexpect(received).toBe(expected)\n\nExpected: 200\nReceived: 404";
+    expect(httpStatusOf(msg)).toEqual({ expected: 200, received: 404 });
+  });
+
+  it("ignores numbers that aren't HTTP statuses", () => {
+    expect(httpStatusOf("Expected: 3\nReceived: 5")).toBeUndefined();
   });
 });

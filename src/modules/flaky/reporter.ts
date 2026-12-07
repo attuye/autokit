@@ -13,6 +13,7 @@ export interface TestRecord {
   error?: string;
   locator?: string;                         // locator from the error, if any
   locatorIssue?: "not-found" | "ambiguous"; // only set for locator problems
+  httpStatus?: { expected: number; received: number }; // from expect(res.status()).toBe(...) failures
 }
 
 export interface RunRecord {
@@ -37,6 +38,16 @@ export function locatorFailure(msg: string): { locator: string; issue: "not-foun
   if (/strict mode violation/i.test(msg)) return { locator, issue: "ambiguous" };
   if (/element\(s\) not found/i.test(msg) || /locator\.\w+: .*timeout/i.test(msg)) return { locator, issue: "not-found" };
   return undefined;
+}
+
+// "Expected: 200 / Received: 404" from a failed status assertion
+export function httpStatusOf(msg: string): { expected: number; received: number } | undefined {
+  const m = msg.match(/Expected:\s*(\d{3})\s*\n\s*Received:\s*(\d{3})/);
+  if (!m) return undefined;
+  const expected = Number(m[1]);
+  const received = Number(m[2]);
+  const isHttp = (n: number) => n >= 100 && n < 600;
+  return isHttp(expected) && isHttp(received) ? { expected, received } : undefined;
 }
 
 export default class FlakyReporter implements Reporter {
@@ -80,6 +91,7 @@ export default class FlakyReporter implements Reporter {
         : prev?.error,
       locator: broken?.locator,
       locatorIssue: broken?.issue,
+      httpStatus: fullError ? httpStatusOf(fullError) : undefined,
     });
   }
 

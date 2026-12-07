@@ -582,8 +582,9 @@ program
     const { basename, dirname, join, resolve } = await import("node:path");
     const { loadRuns } = await import("../modules/flaky/analyze.js");
     const { readJson } = await import("../modules/doctor/checks.js");
-    const { buildReportData } = await import("../modules/report/data.js");
+    const { buildFullReport } = await import("../modules/report/data.js");
     const { renderReport } = await import("../modules/report/html.js");
+    
 
     const runs = await loadRuns(opts.file);
     if (!runs.length) throw new Error(`No runs in ${opts.file}. Run your tests with the AutoKit reporter first.`);
@@ -591,7 +592,7 @@ program
     const project = readJson<{ name?: string }>(join(process.cwd(), "package.json"))?.name ?? basename(process.cwd());
     const file = resolve(opts.out);
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, renderReport(buildReportData(runs, project)), "utf8");
+    await writeFile(file, renderReport(buildFullReport(runs, project)), "utf8");
     console.log(`✔ Report written to ${file}`);
 
     if (opts.open) {

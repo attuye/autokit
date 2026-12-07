@@ -2,7 +2,7 @@ import type { Finding } from "../analyze/patterns.js";
 import type { TestStats } from "../flaky/analyze.js";
 import type { TestRecord } from "../flaky/reporter.js";
 import { formatMs, type SlowTest } from "../flaky/slow.js";
-import type { FailureGroupView, ReportData, RunSummary } from "./data.js";
+import { AREAS, AREA_LABEL, type Area, type FailureGroupView, type FullReport, type ReportData, type RunSummary } from "./data.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -10,10 +10,10 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 const when = (iso: string) => new Date(iso).toLocaleString();
 
 const STATUS: Record<TestRecord["outcome"], { label: string; cls: string }> = {
-    unexpected: { label: "Failed", cls: "fail" },
-    flaky: { label: "Flaky", cls: "flaky" },
-    expected: { label: "Passed", cls: "pass" },
-    skipped: { label: "Skipped", cls: "skip" },
+  unexpected: { label: "Failed", cls: "fail" },
+  flaky: { label: "Flaky", cls: "flaky" },
+  expected: { label: "Passed", cls: "pass" },
+  skipped: { label: "Skipped", cls: "skip" },
 };
 
 // ---------- styles ----------
@@ -95,75 +95,90 @@ td.file{color:var(--muted);font-size:12px}
 details summary{cursor:pointer;color:var(--muted)}
 .empty{color:var(--muted);padding:6px 0}
 footer{margin-top:32px;text-align:center;color:var(--muted);font-size:12px}
-@media print{.icon-btn,.toolbar{display:none}body{background:#fff}.card,.kpi{box-shadow:none}details{display:block}details>*{display:block}}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tab{display:flex;gap:8px;align-items:center;padding:10px 16px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--ink);border-bottom-color:var(--accent)}
+.tab-n{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--fail) 14%,transparent);color:var(--fail)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+.panel-head h2{font-size:18px;margin:0 0 2px}
+.area-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.area-card:hover{border-color:var(--accent);transform:translateY(-1px)}
+.area-card .l{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.area-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.area-body{display:flex;gap:16px;align-items:center}
+.area-go{margin-top:14px;color:var(--accent);font-weight:600}
+@media print{.icon-btn,.toolbar,.tabs{display:none}.panel[hidden]{display:block}body{background:#fff}.card,.kpi,.area-card{box-shadow:none}details{display:block}details>*{display:block}}
 `;
 
 // ---------- pieces ----------
 
 function donut(rate: number): string {
-    const r = 34;
-    const c = 2 * Math.PI * r;
-    const cls = rate >= 0.95 ? "good" : rate >= 0.8 ? "warn" : "bad";
-    return `<svg class="donut" viewBox="0 0 84 84" role="img" aria-label="Pass rate ${pct(rate)}">
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const cls = rate >= 0.95 ? "good" : rate >= 0.8 ? "warn" : "bad";
+  return `<svg class="donut" viewBox="0 0 84 84" role="img" aria-label="Pass rate ${pct(rate)}">
 <circle cx="42" cy="42" r="${r}" class="d-track"/>
 <circle cx="42" cy="42" r="${r}" class="d-value ${cls}" stroke-dasharray="${(c * rate).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 42 42)"/>
 <text x="42" y="48" text-anchor="middle">${pct(rate)}</text></svg>`;
 }
 
 function historyChart(history: RunSummary[]): string {
-    const W = 12, GAP = 5, H = 64;
-    const max = Math.max(...history.map((r) => r.total), 1);
-    const bars = history.map((r, i) => {
-        const x = i * (W + GAP);
-        let y = H;
-        const seg = (n: number, cls: string) => {
-            if (!n) return "";
-            const h = (n / max) * H;
-            y -= h;
-            return `<rect x="${x}" y="${y.toFixed(1)}" width="${W}" height="${h.toFixed(1)}" class="${cls}"/>`;
-        };
-        const tip = `${when(r.startedAt)} · ${r.passed} passed, ${r.flaky} flaky, ${r.failed} failed, ${r.skipped} skipped`;
-        if (!r.total) {
-            return `<g><title>${esc(when(r.startedAt))} · no tests ran</title><rect x="${x}" y="${H - 2}" width="${W}" height="2" class="s-skip"/></g>`;
-        }
-        return `<g><title>${esc(tip)}</title>${seg(r.passed, "s-pass")}${seg(r.flaky, "s-flaky")}${seg(r.failed, "s-fail")}${seg(r.skipped, "s-skip")}</g>`;
-    });
-    const width = history.length * (W + GAP) - GAP;
-    return `<svg class="history" viewBox="0 0 ${width} ${H}" preserveAspectRatio="none" role="img" aria-label="Results of the last ${history.length} runs">${bars.join("")}</svg>`;
+  const W = 12, GAP = 5, H = 64;
+  const max = Math.max(...history.map((r) => r.total), 1);
+  const bars = history.map((r, i) => {
+    const x = i * (W + GAP);
+    let y = H;
+    const seg = (n: number, cls: string) => {
+      if (!n) return "";
+      const h = (n / max) * H;
+      y -= h;
+      return `<rect x="${x}" y="${y.toFixed(1)}" width="${W}" height="${h.toFixed(1)}" class="${cls}"/>`;
+    };
+    const tip = `${when(r.startedAt)} · ${r.passed} passed, ${r.flaky} flaky, ${r.failed} failed, ${r.skipped} skipped`;
+    if (!r.total) {
+      return `<g><title>${esc(when(r.startedAt))} · no tests ran</title><rect x="${x}" y="${H - 2}" width="${W}" height="2" class="s-skip"/></g>`;
+    }
+    return `<g><title>${esc(tip)}</title>${seg(r.passed, "s-pass")}${seg(r.flaky, "s-flaky")}${seg(r.failed, "s-fail")}${seg(r.skipped, "s-skip")}</g>`;
+  });
+  const width = Math.max(history.length, 20) * (W + GAP) - GAP; // room for 20 runs: bars keep their size
+  return `<svg class="history" viewBox="0 0 ${width} ${H}" preserveAspectRatio="none" role="img" aria-label="Results of the last ${history.length} runs">${bars.join("")}</svg>`;
 }
 
-function findingCard(f: Finding): string {
-    return `<div class="finding ${f.severity}"><div class="t">${esc(f.title)}</div><div class="muted">${esc(f.evidence)}</div>${f.advice ? `<div class="a">→ ${esc(f.advice)}</div>` : ""}</div>`;
+const areaTag = (area?: Area) => (area ? `<span class="tag">${AREA_LABEL[area]}</span> ` : "");
+
+function findingCard(f: Finding, area?: Area): string {
+  return `<div class="finding ${f.severity}"><div class="t">${areaTag(area)}${esc(f.title)}</div><div class="muted">${esc(f.evidence)}</div>${f.advice ? `<div class="a">→ ${esc(f.advice)}</div>` : ""}</div>`;
 }
 
 function failureGroup(g: FailureGroupView): string {
-    const list = g.tests.map((t) => `<li>${esc(t.title)} <span class="muted">· ${esc(t.file)}</span></li>`).join("");
-    const tests = g.tests.length > 5
-        ? `<details><summary>${g.tests.length} tests</summary><ul class="plain">${list}</ul></details>`
-        : `<ul class="plain">${list}</ul>`;
-    return `<div class="group"><div class="group-head"><span class="tag fail">${g.tests.length} test${g.tests.length > 1 ? "s" : ""}</span><strong>${esc(g.label)}</strong>${g.file ? `<span class="muted">${esc(g.file)}</span>` : ""}</div>${g.error ? `<pre>${esc(g.error)}</pre>` : ""}${tests}</div>`;
+  const list = g.tests.map((t) => `<li>${esc(t.title)} <span class="muted">· ${esc(t.file)}</span></li>`).join("");
+  const tests = g.tests.length > 5
+    ? `<details><summary>${g.tests.length} tests</summary><ul class="plain">${list}</ul></details>`
+    : `<ul class="plain">${list}</ul>`;
+  return `<div class="group"><div class="group-head"><span class="tag fail">${g.tests.length} test${g.tests.length > 1 ? "s" : ""}</span><strong>${esc(g.label)}</strong>${g.file ? `<span class="muted">${esc(g.file)}</span>` : ""}</div>${g.error ? `<pre>${esc(g.error)}</pre>` : ""}${tests}</div>`;
 }
 
 function flakyRow(s: TestStats): string {
-    return `<div class="bar-row"><div class="bar-name">${esc(s.title)}<small>${esc(s.file)} · ${s.flakyRuns} flaky, ${s.flips} flips in ${s.runs} runs</small></div><div class="bar flaky"><span style="width:${Math.max(4, s.score * 100).toFixed(0)}%"></span></div><div class="num">${pct(s.score)}</div></div>`;
+  return `<div class="bar-row"><div class="bar-name">${esc(s.title)}<small>${esc(s.file)} · ${s.flakyRuns} flaky, ${s.flips} flips in ${s.runs} runs</small></div><div class="bar flaky"><span style="width:${Math.max(4, s.score * 100).toFixed(0)}%"></span></div><div class="num">${pct(s.score)}</div></div>`;
 }
 
-function failingRow(s: TestStats): string {
-    return `<div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>${esc(s.title)}</strong><span class="muted">${esc(s.file)}</span></div>${s.lastError ? `<pre>${esc(s.lastError)}</pre>` : ""}</div>`;
+function failingRow(s: TestStats, area?: Area): string {
+  return `<div class="group"><div class="group-head">${areaTag(area)}<span class="tag fail">failing</span><strong>${esc(s.title)}</strong><span class="muted">${esc(s.file)}</span></div>${s.lastError ? `<pre>${esc(s.lastError)}</pre>` : ""}</div>`;
 }
 
 function slowRow(t: SlowTest, max: number): string {
-    const tag = t.neverPassed ? ` · <span style="color:var(--flaky)">never passed</span>` : "";
-    return `<div class="bar-row"><div class="bar-name">${esc(t.title)}<small>${esc(t.file)}${tag}</small></div><div class="bar"><span style="width:${Math.max(3, (t.medianMs / max) * 100).toFixed(0)}%"></span></div><div class="num">${esc(formatMs(t.medianMs))}</div></div>`;
+  const tag = t.neverPassed ? ` · <span style="color:var(--flaky)">never passed</span>` : "";
+  return `<div class="bar-row"><div class="bar-name">${esc(t.title)}<small>${esc(t.file)}${tag}</small></div><div class="bar"><span style="width:${Math.max(3, (t.medianMs / max) * 100).toFixed(0)}%"></span></div><div class="num">${esc(formatMs(t.medianMs))}</div></div>`;
 }
 
 function testRow(t: TestRecord): string {
-    const s = STATUS[t.outcome];
-    const text = `${t.title} ${t.file} ${t.project} ${t.error ?? ""}`.toLowerCase();
-    const error = t.error
-        ? `<details><summary>${esc(t.error.slice(0, 90))}${t.error.length > 90 ? "…" : ""}</summary><pre>${esc(t.error)}</pre></details>`
-        : "";
-    return `<tr data-status="${s.cls}" data-ms="${t.durationMs}" data-text="${esc(text)}"><td><span class="pill ${s.cls}">${s.label}</span></td><td>${esc(t.title)}${error}</td><td class="file">${esc(t.file)}${t.project ? `<br>${esc(t.project)}` : ""}</td><td class="num">${esc(formatMs(t.durationMs))}</td><td class="num">${t.retries}</td></tr>`;
+  const s = STATUS[t.outcome];
+  const text = `${t.title} ${t.file} ${t.project} ${t.error ?? ""}`.toLowerCase();
+  const error = t.error
+    ? `<details><summary>${esc(t.error.slice(0, 90))}${t.error.length > 90 ? "…" : ""}</summary><pre>${esc(t.error)}</pre></details>`
+    : "";
+  return `<tr data-status="${s.cls}" data-ms="${t.durationMs}" data-text="${esc(text)}"><td><span class="pill ${s.cls}">${s.label}</span></td><td>${esc(t.title)}${error}</td><td class="file">${esc(t.file)}${t.project ? `<br>${esc(t.project)}` : ""}</td><td class="num">${esc(formatMs(t.durationMs))}</td><td class="num">${t.retries}</td></tr>`;
 }
 
 // ---------- script ----------
@@ -180,77 +195,89 @@ const SCRIPT = `
     try { localStorage.setItem("autokit-theme", next); } catch (e) {}
   });
 
-  var tbody = document.querySelector("#tests tbody");
-  if (!tbody) return;
-  var rows = [].slice.call(tbody.querySelectorAll("tr"));
-  var search = document.getElementById("search");
-  var count = document.getElementById("count");
-  var filter = "all";
+  var panels = [].slice.call(document.querySelectorAll(".panel"));
+  var tabs = [].slice.call(document.querySelectorAll(".tab"));
 
-  function apply() {
-    var q = search.value.trim().toLowerCase(), shown = 0;
-    rows.forEach(function (r) {
-      var ok = (filter === "all" || r.getAttribute("data-status") === filter) && r.getAttribute("data-text").indexOf(q) >= 0;
-      r.hidden = !ok;
-      if (ok) shown++;
+  function show() {
+    var name = (location.hash || "#overview").slice(1);
+    if (!document.querySelector('.panel[data-panel="' + name + '"]')) name = "overview";
+    panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== name; });
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-tab") === name;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
     });
-    count.textContent = shown + " of " + rows.length;
   }
 
-  [].forEach.call(document.querySelectorAll(".chip[data-filter]"), function (chip) {
-    chip.addEventListener("click", function () {
-      filter = chip.getAttribute("data-filter");
-      [].forEach.call(document.querySelectorAll(".chip[data-filter]"), function (c) { c.classList.toggle("active", c === chip); });
-      apply();
+  function setupTable(panel) {
+    var tbody = panel.querySelector(".tests tbody");
+    if (!tbody) return;
+    var rows = [].slice.call(tbody.querySelectorAll("tr"));
+    var search = panel.querySelector(".search");
+    var count = panel.querySelector(".count");
+    var chips = [].slice.call(panel.querySelectorAll(".chip[data-filter]"));
+    var filter = "all";
+
+    function apply() {
+      var q = search.value.trim().toLowerCase(), shown = 0;
+      rows.forEach(function (r) {
+        var ok = (filter === "all" || r.getAttribute("data-status") === filter) && r.getAttribute("data-text").indexOf(q) >= 0;
+        r.hidden = !ok;
+        if (ok) shown++;
+      });
+      count.textContent = shown + " of " + rows.length;
+    }
+
+    chips.forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        filter = chip.getAttribute("data-filter");
+        chips.forEach(function (c) { c.classList.toggle("active", c === chip); });
+        apply();
+      });
     });
-  });
-  search.addEventListener("input", apply);
+    search.addEventListener("input", apply);
 
-  var dir = -1;
-  document.getElementById("sort-duration").addEventListener("click", function () {
-    rows.sort(function (a, b) { return dir * (Number(a.getAttribute("data-ms")) - Number(b.getAttribute("data-ms"))); });
-    dir = -dir;
-    rows.forEach(function (r) { tbody.appendChild(r); });
-  });
+    var dir = -1;
+    panel.querySelector(".sort-duration").addEventListener("click", function () {
+      rows.sort(function (a, b) { return dir * (Number(a.getAttribute("data-ms")) - Number(b.getAttribute("data-ms"))); });
+      dir = -dir;
+      rows.forEach(function (r) { tbody.appendChild(r); });
+    });
 
-  apply();
+    apply();
+  }
+
+  window.addEventListener("hashchange", function () { show(); window.scrollTo(0, 0); });
+  panels.forEach(setupTable);
+  show();
 })();
 `;
 
-// ---------- page ----------
+// ---------- panels ----------
 
-export function renderReport(d: ReportData): string {
-    const r = d.run;
-    const status = r.failed ? { cls: "fail", text: "Failed" } : r.flaky ? { cls: "flaky", text: "Passed with flaky tests" } : { cls: "pass", text: "Passed" };
-    const maxSlow = Math.max(...d.slow.map((t) => t.medianMs), 1);
-    const chip = (f: string, label: string, n: number) =>
-        `<button class="chip${f === "all" ? " active" : ""}" data-filter="${f}">${label} <span class="muted">${n}</span></button>`;
+function runStatus(r: { failed: number; flaky: number }) {
+  return r.failed ? { cls: "fail", text: "Failed" } : r.flaky ? { cls: "flaky", text: "Passed with flaky tests" } : { cls: "pass", text: "Passed" };
+}
 
-    const analysis = d.findings.length
-        ? d.findings.map(findingCard).join("") + (r.failed ? `<div class="muted">${d.unexplained} failure(s) not explained by a pattern</div>` : "")
-        : `<div class="empty">${r.failed ? "No pattern found: look at the failures below individually." : "No failures in this run."}</div>`;
+function areaPanel(area: Area, d: ReportData | undefined): string {
+  const label = AREA_LABEL[area];
+  if (!d) return `<section class="card"><div class="empty">No ${label} tests in the recorded history.</div></section>`;
 
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(d.project)} · AutoKit report</title>
-<style>${CSS}</style>
-</head>
-<body>
-<div class="wrap">
-  <header class="top">
-    <div>
-      <div class="eyebrow">AutoKit report</div>
-      <h1>${esc(d.project)}</h1>
-      <div class="muted">Run ${esc(when(r.startedAt))} · generated ${esc(when(d.generatedAt))}</div>
-    </div>
-    <div class="top-right">
-      <span class="badge ${status.cls}">${status.text}</span>
-      <button id="theme" class="icon-btn" title="Switch light / dark" aria-label="Switch light or dark theme">◐</button>
-    </div>
-  </header>
+  const r = d.run;
+  const status = runStatus(r);
+  const maxSlow = Math.max(...d.slow.map((t) => t.medianMs), 1);
+  const chip = (f: string, name: string, n: number) =>
+    `<button class="chip${f === "all" ? " active" : ""}" data-filter="${f}">${name} <span class="muted">${n}</span></button>`;
+
+  const analysis = d.findings.length
+    ? d.findings.map((f) => findingCard(f)).join("") + (r.failed ? `<div class="muted">${d.unexplained} failure(s) not explained by a pattern</div>` : "")
+    : `<div class="empty">${r.failed ? "No pattern found: look at the failures below individually." : "No failures in this run."}</div>`;
+
+  return `
+  <div class="panel-head">
+    <div><h2>${label} tests</h2><div class="muted">Latest ${label} run ${esc(when(r.startedAt))}</div></div>
+    <span class="badge ${status.cls}">${status.text}</span>
+  </div>
 
   <section class="kpis">
     <div class="kpi ring">${donut(r.passRate)}<div><div class="l">Pass rate</div><div class="muted">${r.passed + r.flaky} of ${r.passed + r.flaky + r.failed} that ran</div></div></div>
@@ -262,7 +289,7 @@ export function renderReport(d: ReportData): string {
     <div class="kpi"><div class="l">Test time</div><div class="v">${esc(formatMs(r.testTimeMs))}</div></div>
   </section>
 
-  ${d.history.length > 1 ? `<section class="card"><h2>Last ${d.history.length} runs</h2>${historyChart(d.history)}
+  ${d.history.length > 1 ? `<section class="card"><h2>Last ${d.history.length} ${label} runs</h2>${historyChart(d.history)}
     <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--flaky)"></i>flaky</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--skip)"></i>skipped</span></div></section>` : ""}
 
   <section class="card"><h2>Analysis</h2>${analysis}</section>
@@ -270,23 +297,93 @@ export function renderReport(d: ReportData): string {
   ${d.failureGroups.length ? `<section class="card"><h2>Failures by cause</h2>${d.failureGroups.map(failureGroup).join("")}</section>` : ""}
 
   <div class="grid2">
-    <section class="card"><h2>Flaky tests</h2>${d.flaky.length ? d.flaky.map(flakyRow).join("") : `<div class="empty">No flaky tests in the recorded history.</div>`}</section>
-    <section class="card"><h2>Consistently failing</h2>${d.failing.length ? d.failing.map(failingRow).join("") : `<div class="empty">Nothing has failed in each of the last 3 runs.</div>`}</section>
+    <section class="card"><h2>Flaky tests</h2>${d.flaky.length ? d.flaky.map((s) => flakyRow(s)).join("") : `<div class="empty">No flaky ${label} tests in the recorded history.</div>`}</section>
+    <section class="card"><h2>Consistently failing</h2>${d.failing.length ? d.failing.map((s) => failingRow(s)).join("") : `<div class="empty">Nothing has failed in each of the last 3 runs.</div>`}</section>
   </div>
 
-  ${d.slow.length ? `<section class="card"><h2>Slowest tests</h2>${d.slow.map((t) => slowRow(t, maxSlow)).join("")}</section>` : ""}
+  ${d.slow.length ? `<section class="card"><h2>Slowest ${label} tests</h2>${d.slow.map((t) => slowRow(t, maxSlow)).join("")}</section>` : ""}
 
   <section class="card">
-    <h2>All tests <span class="muted" id="count"></span></h2>
+    <h2>All ${label} tests <span class="muted count"></span></h2>
     <div class="toolbar">
       ${chip("all", "All", r.total)}${chip("fail", "Failed", r.failed)}${chip("flaky", "Flaky", r.flaky)}${chip("pass", "Passed", r.passed)}${chip("skip", "Skipped", r.skipped)}
-      <input id="search" class="search" type="search" placeholder="Search tests, files, errors…" aria-label="Search tests">
+      <input class="search" type="search" placeholder="Search tests, files, errors…" aria-label="Search ${label} tests">
     </div>
-    <table id="tests">
-      <thead><tr><th>Status</th><th>Test</th><th>File</th><th class="sortable num" id="sort-duration" title="Sort by duration">Duration ⇅</th><th class="num">Retries</th></tr></thead>
+    <table class="tests">
+      <thead><tr><th>Status</th><th>Test</th><th>File</th><th class="sortable num sort-duration" title="Sort by duration">Duration ⇅</th><th class="num">Retries</th></tr></thead>
       <tbody>${d.tests.map(testRow).join("")}</tbody>
     </table>
-  </section>
+  </section>`;
+}
+
+function areaCard(area: Area, d: ReportData | undefined): string {
+  const label = AREA_LABEL[area];
+  if (!d) return `<a class="area-card" href="#${area}"><div class="l">${label} tests</div><div class="empty">No ${label} tests recorded yet.</div></a>`;
+  const r = d.run;
+  const s = runStatus(r);
+  return `<a class="area-card" href="#${area}">
+    <div class="area-top"><div class="l">${label} tests</div><span class="badge ${s.cls}">${s.text}</span></div>
+    <div class="area-body">${donut(r.passRate)}<div>
+      <div><strong>${r.total}</strong> tests · ${r.passed} passed · ${r.failed} failed · ${r.flaky} flaky</div>
+      <div class="muted">Latest run ${esc(when(r.startedAt))} · ${esc(formatMs(r.testTimeMs))}</div>
+      <div class="muted">${d.flaky.length} flaky, ${d.failing.length} consistently failing in history</div>
+    </div></div>
+    <div class="area-go">Open ${label} details →</div>
+  </a>`;
+}
+
+function overviewPanel(f: FullReport): string {
+  const items = AREAS.flatMap((a) => {
+    const d = f[a];
+    return d ? [
+      ...d.findings.filter((x) => x.severity === "high" || x.severity === "medium").map((x) => findingCard(x, a)),
+      ...d.failing.map((s) => failingRow(s, a)),
+    ] : [];
+  });
+  return `
+  <div class="grid2">${AREAS.map((a) => areaCard(a, f[a])).join("")}</div>
+  <section class="card"><h2>Needs attention</h2>${items.length ? items.join("") : `<div class="empty">Nothing needs attention: the latest runs are clean.</div>`}</section>`;
+}
+
+// ---------- page ----------
+
+export function renderReport(f: FullReport): string {
+  const latest = AREAS.map((a) => f[a]?.run).filter((r): r is RunSummary => !!r);
+  const overall = latest.length
+    ? runStatus({ failed: latest.reduce((n, r) => n + r.failed, 0), flaky: latest.reduce((n, r) => n + r.flaky, 0) })
+    : { cls: "flaky", text: "No tests recorded" };
+  const tab = (id: string, label: string, d?: ReportData) =>
+    `<a class="tab" href="#${id}" data-tab="${id}" role="tab">${label}${d?.run.failed ? `<span class="tab-n">${d.run.failed}</span>` : ""}</a>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(f.project)} · AutoKit report</title>
+<style>${CSS}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">AutoKit report</div>
+      <h1>${esc(f.project)}</h1>
+      <div class="muted">Generated ${esc(when(f.generatedAt))}</div>
+    </div>
+    <div class="top-right">
+      <span class="badge ${overall.cls}">${overall.text}</span>
+      <button id="theme" class="icon-btn" title="Switch light / dark" aria-label="Switch light or dark theme">◐</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    ${tab("overview", "Overview")}${tab("ui", "UI", f.ui)}${tab("api", "API", f.api)}
+  </nav>
+
+  <div class="panel" data-panel="overview">${overviewPanel(f)}</div>
+  <div class="panel" data-panel="ui">${areaPanel("ui", f.ui)}</div>
+  <div class="panel" data-panel="api">${areaPanel("api", f.api)}</div>
 
   <footer>Generated by AutoKit · AddisVerify</footer>
 </div>

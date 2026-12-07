@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReportData, summarize } from "../../src/modules/report/data.js";
+import { buildFullReport, buildReportData, summarize } from "../../src/modules/report/data.js";
 import { renderReport } from "../../src/modules/report/html.js";
 import { rec, run } from "../helpers.js";
 
@@ -29,7 +29,7 @@ describe("buildReportData", () => {
 describe("renderReport", () => {
     it("escapes test titles and errors so they can't inject HTML", () => {
         const evil = run([rec({ title: "<script>alert(1)</script>", key: "x", outcome: "unexpected", error: '<img src=x onerror="hack()">' })]);
-        const html = renderReport(buildReportData([evil], "<b>demo</b>"));
+        const html = renderReport(buildFullReport([evil], "<b>demo</b>"));
         expect(html).not.toContain("<script>alert(1)</script>");
         expect(html).not.toContain("<img src=x");
         expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
@@ -37,14 +37,14 @@ describe("renderReport", () => {
     });
 
     it("is self-contained: no external scripts, styles or fonts", () => {
-        const html = renderReport(buildReportData([latest], "demo"));
+        const html = renderReport(buildFullReport([latest], "demo"));
         expect(html).not.toMatch(/<script[^>]+src=/);
         expect(html).not.toMatch(/<link[^>]+href=/);
         expect(html).not.toContain("@import");
     });
 
     it("shows the run history chart only when there is history", () => {
-        expect(renderReport(buildReportData([latest], "demo"))).not.toContain('class="history"');
-        expect(renderReport(buildReportData([run([rec({})], 0), latest], "demo"))).toContain('class="history"');
+        expect(renderReport(buildFullReport([latest], "demo"))).not.toContain('class="history"');
+        expect(renderReport(buildFullReport([run([rec({})], 0), latest], "demo"))).toContain('class="history"');
     });
 });

@@ -121,7 +121,7 @@ export function analyzeRun(run: RunRecord, previous?: RunRecord): Finding[] {
         const regressions = failed.filter((t) => passedBefore.has(t.key));
         const fixed = run.tests.filter((t) => t.outcome !== "unexpected" && t.outcome !== "skipped" && failedBefore.has(t.key));
         if (regressions.length) {
-            add("info", "New failures since the previous run", regressions.slice(0, 5).map(label).join(", ") + (regressions.length > 5 ? ", …" : ""),
+            add("medium", "New failures since the previous run", regressions.slice(0, 5).map(label).join(", ") + (regressions.length > 5 ? ", …" : ""),
                 "These passed last time: look at what changed since then (code, data or environment).", regressions);
         }
         if (fixed.length) {

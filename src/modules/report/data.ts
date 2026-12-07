@@ -85,3 +85,37 @@ export function buildReportData(runs: RunRecord[], project: string, now = new Da
         tests: [...run.tests].sort((a, b) => order[a.outcome] - order[b.outcome] || a.title.localeCompare(b.title)),
     };
 }
+
+// ---------- areas (tabs) ----------
+
+export type Area = "ui" | "api";
+export const AREAS: Area[] = ["ui", "api"];
+export const AREA_LABEL: Record<Area, string> = { ui: "UI", api: "API" };
+
+/** api: project or path names "api". setup: excluded. Everything else: ui. */
+export function areaOf(t: Pick<TestRecord, "project" | "file">): Area | undefined {
+    const project = (t.project ?? "").toLowerCase();
+    if (project === "setup" || /\.setup\.[cm]?[jt]s$/i.test(t.file)) return undefined;
+    if (/\bapi\b/.test(project) || /(^|[\\/._-])api([\\/._-]|$)/i.test(t.file)) return "api";
+    return "ui";
+}
+
+/** The same run, keeping only one area's tests. */
+export function runForArea(run: RunRecord, area: Area): RunRecord {
+    return { ...run, tests: run.tests.filter((t) => areaOf(t) === area) };
+}
+
+export interface FullReport {
+    project: string;
+    generatedAt: string;
+    ui?: ReportData;   // undefined = no UI tests in the history
+    api?: ReportData;
+}
+
+export function buildFullReport(runs: RunRecord[], project: string, now = new Date()): FullReport {
+    const forArea = (area: Area) => {
+        const own = runs.map((r) => runForArea(r, area)).filter((r) => r.tests.length > 0);
+        return own.length ? buildReportData(own, project, now) : undefined;
+    };
+    return { project, generatedAt: now.toISOString(), ui: forArea("ui"), api: forArea("api") };
+}

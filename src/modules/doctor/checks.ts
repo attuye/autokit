@@ -96,7 +96,7 @@ export async function checkChromium(): Promise<CheckResult> {
 
 // ---------- Playwright config ----------
 
-const CONFIG_NAMES = ["playwright.config.ts", "playwright.config.js", "playwright.config.mjs", "playwright.config.cjs"];
+export const CONFIG_NAMES = ["playwright.config.ts", "playwright.config.js", "playwright.config.mjs", "playwright.config.cjs"];
 
 export function checkPlaywrightConfig(cwd: string): CheckResult[] {
   const file = CONFIG_NAMES.map((n) => join(cwd, n)).find(existsSync);

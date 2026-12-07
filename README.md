@@ -1,5 +1,7 @@
 # AutoKit
 
+[![CI](https://github.com/attuye/autokit/actions/workflows/ci.yml/badge.svg)](https://github.com/attuye/autokit/actions/workflows/ci.yml)
+
 **An automation assistant for Playwright test suites** · by AddisVerify
 
 AutoKit generates page objects, API tests and k6 performance scripts, analyzes your test history, and heals locators broken by UI changes.
@@ -46,7 +48,7 @@ npm i -D path/to/autokit
 
 This adds a `file:` dependency, which keeps working across future `npm install` runs. After changing AutoKit, run `npm run build` in the autokit folder and the project picks up the new version.
 
-**Requirements:** Node.js 18+, and `@playwright/test` in your project. Optional extras:
+**Requirements:** Node.js 20+, and `@playwright/test` in your project. Optional extras:
 - [Ollama](https://ollama.com), for `--ai`
 - [k6](https://grafana.com/docs/k6/) v1.0+, for running `gen-k6` scripts
 - `ajv` and `ajv-formats` in your project, for `gen-api` schema validation

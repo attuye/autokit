@@ -11,6 +11,7 @@ import { generateK6Checks } from "../../src/modules/perf/k6ChecksGen.js";
 import { generateK6Client } from "../../src/modules/perf/k6ClientGen.js";
 import { generateK6Scenarios } from "../../src/modules/perf/k6ScenarioGen.js";
 import { typecheck, typecheckProject } from "./typecheck.js";
+import { generateLifecycleTests } from "../../src/modules/api/lifecycleGen.js";
 
 const SPEC = join("test", "fixtures", "mini-api.yaml");
 const OUT = join("test", ".tmp", "api");
@@ -21,7 +22,7 @@ let spec: ApiSpec;
 beforeAll(async () => {
     rmSync(OUT, { recursive: true, force: true });
     spec = await loadSpec(SPEC);
-    await writeOutputs([...generateClients(spec, "MINI_STORE_BASE_URL"), ...generateSchemaFiles(spec), ...generateTests(spec)], OUT, { force: true, quiet: true });
+    await writeOutputs([...generateClients(spec, "MINI_STORE_BASE_URL"), ...generateSchemaFiles(spec), ...generateTests(spec), ...generateLifecycleTests(spec)], OUT, { force: true, quiet: true });
     await writeOutputs([...generateK6Client(spec, "MINI_STORE_BASE_URL"), generateK6Checks(spec), ...generateK6Scenarios(spec)], join(OUT, "perf"), { force: true, quiet: true });
 });
 
@@ -66,6 +67,18 @@ describe("gen-api output", () => {
         const createTest = read("tests/items.spec.ts").split("createItem returns 201")[1].split("test(")[0];
         expect(createTest).toContain('"name": "Widget"');
         expect(createTest).not.toContain('"id"');
+    });
+
+    it("chains a lifecycle with the server-generated id", () => {
+        const lc = read("tests/items.lifecycle.spec.ts");
+        expect(lc).toContain('test.describe.serial("items lifecycle"');
+        expect(lc).toContain('id = created["id"];');   // readOnly id: nothing sent, taken from the response
+        expect(lc).not.toContain("uniqueId");
+        expect(lc).toContain("client.getItem(id)");
+    });
+
+    it("checks that deleted data is really gone", () => {
+        expect(read("tests/items.lifecycle.spec.ts")).toContain("read after delete returns 404: getItem");
     });
 });
 

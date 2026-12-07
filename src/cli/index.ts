@@ -165,48 +165,53 @@ program
   .argument("<spec>", "OpenAPI file path or URL (JSON or YAML)")
   .option("--list", "only list the operations found")
   .option("-o, --out <dir>", "output folder", "generated/api")
-  .option("--force", "overwrite existing test files")
   .option("--base-url-env <name>", "env variable that overrides the base URL")
-  .action(async (spec: string, opts: { list?: boolean; out: string; force?: boolean; baseUrlEnv?: string }) => {
+  .option("--force", "overwrite existing test files")
+  .action(async (spec: string, opts: { list?: boolean; out: string; baseUrlEnv?: string; force?: boolean }) => {
     const { loadSpec } = await import("../modules/api/loader.js");
     const api = await loadSpec(spec);
     console.error(`${api.title} ${api.version} · base URL: ${api.baseUrl || "(not set)"} · ${api.operations.length} operations`);
 
-    if (!opts.list) {
-      const { generateClients } = await import("../modules/api/clientGen.js");
-      const { generateTests } = await import("../modules/api/testGen.js");
-      const { mkdir, writeFile } = await import("node:fs/promises");
-      const { existsSync } = await import("node:fs");
-      const { dirname, join } = await import("node:path");
-      const { generateSchemaFiles } = await import("../modules/api/schemaGen.js");
-
-      const { defaultEnvVar } = await import("../modules/api/clientGen.js");
-      const envVar = opts.baseUrlEnv ?? defaultEnvVar(api.title);
-      console.error(`ℹ Base URL override: set ${envVar} in your environment`);
-
-      for (const f of [...generateClients(api, envVar), ...generateSchemaFiles(api), ...generateTests(api)]) {
-        const target = join(opts.out, f.path);
-        if (f.overwrite === false && existsSync(target) && !opts.force) {
-          console.error(`• skipped ${target} (exists; use --force to overwrite)`);
-          continue;
+    // --list: show operations per tag, then the detected lifecycles
+    if (opts.list) {
+      const tags = [...new Set(api.operations.map((o) => o.tag))];
+      for (const tag of tags) {
+        console.log(`\n${tag}`);
+        for (const op of api.operations.filter((o) => o.tag === tag)) {
+          const flags = [op.secured ? "[auth]" : "", op.requestBody ? "[body]" : ""].filter(Boolean).join(" ");
+          const statuses = op.responses.map((r) => r.status).join(", ");
+          console.log(`  ${op.method.toUpperCase().padEnd(7)} ${op.path.padEnd(28)} ${op.id.padEnd(22)} → ${statuses}  ${flags}`);
         }
-        await mkdir(dirname(target), { recursive: true });
-        await writeFile(target, f.content, "utf8");
-        console.error(`✔ ${target}`);
       }
-      console.error("ℹ Generated tests need: npm i -D ajv ajv-formats");
+
+      const { detectLifecycles } = await import("../modules/api/lifecycle.js");
+      const lifecycles = detectLifecycles(api);
+      if (lifecycles.length) {
+        console.log("\nLifecycles (CRUD chains)");
+        for (const lc of lifecycles) {
+          const chain = [lc.create, lc.read, lc.update, lc.remove].filter(Boolean).map((o) => o!.id).join(" → ");
+          console.log(`  ${lc.resource}: ${chain}  (id field: ${lc.idField})`);
+        }
+      }
       return;
     }
 
-    const tags = [...new Set(api.operations.map((o) => o.tag))];
-    for (const tag of tags) {
-      console.log(`\n${tag}`);
-      for (const op of api.operations.filter((o) => o.tag === tag)) {
-        const flags = [op.secured ? "[auth]" : "", op.requestBody ? "[body]" : ""].filter(Boolean).join(" ");
-        const statuses = op.responses.map((r) => r.status).join(", ");
-        console.log(`  ${op.method.toUpperCase().padEnd(7)} ${op.path.padEnd(28)} ${op.id.padEnd(22)} → ${statuses}  ${flags}`);
-      }
-    }
+    // Generate: clients, schemas and validator (regenerated); tests and lifecycles (kept if they exist)
+    const { defaultEnvVar, generateClients } = await import("../modules/api/clientGen.js");
+    const { generateSchemaFiles } = await import("../modules/api/schemaGen.js");
+    const { generateTests } = await import("../modules/api/testGen.js");
+    const { generateLifecycleTests } = await import("../modules/api/lifecycleGen.js");
+    const { writeOutputs } = await import("../core/writeOutputs.js");
+
+    const envVar = opts.baseUrlEnv ?? defaultEnvVar(api.title);
+    console.error(`ℹ Base URL override: set ${envVar} in your environment`);
+
+    await writeOutputs(
+      [...generateClients(api, envVar), ...generateSchemaFiles(api), ...generateTests(api), ...generateLifecycleTests(api)],
+      opts.out,
+      { force: opts.force }
+    );
+    console.error("ℹ Generated tests need: npm i -D ajv ajv-formats");
   });
 
 program

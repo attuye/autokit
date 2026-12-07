@@ -15,6 +15,7 @@ export interface GenerateOptions {
   ai?: boolean;
   timeout?: number;
   failOnRedirect?: boolean;
+  previous?: import("./stableNames.js").PreviousElements;
 }
 
 export interface GenerateResult {
@@ -28,6 +29,7 @@ export interface GenerateResult {
   warnings: string[];
   members: PageObjectMember[];
   flowList: Flow[];
+  stableNames: number;
 }
 
 function actionKind(el: RawElement): ActionKind | null {
@@ -88,6 +90,13 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     flows = r.flows;
     aiRenamed = r.renamed;
     warnings.push(...r.warnings);
+
+  }
+  // Keep previous names for elements that are clearly the same
+  let stableNames = 0;
+  if (opts.previous && members.length) {
+    const { applyStableNames } = await import("./stableNames.js");
+    stableNames = applyStableNames(members, opts.previous);
   }
 
   return {
@@ -101,5 +110,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     warnings,
     members,
     flowList: flows,
+    stableNames
   };
+
 }

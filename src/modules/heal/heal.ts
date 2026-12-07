@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 import { withPage } from "../../core/browser.js";
 import { readElements, type RawElement } from "../../core/domReader.js";
-import type { Fingerprint } from "../../core/fingerprint.js";
+import { type Fingerprint, fingerprintToRaw } from "../../core/fingerprint.js";
 import { buildCandidates, pickLocator } from "../../core/locators.js";
 import type { FingerprintFile } from "../ui/fingerprints.js";
 import { normalizeLocator, type BrokenLocator } from "./broken.js";
@@ -35,16 +35,16 @@ export interface HealOptions {
     ai?: boolean;
 }
 
-const EMPTY: RawElement = {
-    tag: "", type: null, role: null, name: "", label: "", placeholder: "",
-    testId: "", dataTest: "", id: "", nameAttr: "", text: "", form: "", heading: "",
-};
-const toRaw = (fp: Fingerprint): RawElement => ({ ...EMPTY, ...fp });
+// const EMPTY: RawElement = {
+//     tag: "", type: null, role: null, name: "", label: "", placeholder: "",
+//     testId: "", dataTest: "", id: "", nameAttr: "", text: "", form: "", heading: "",
+// };
+// const toRaw = (fp: Fingerprint): RawElement => ({ ...EMPTY, ...fp });
 
 // Rebuilds the old locator from the fingerprint and checks it against the live page
 async function stillWorks(page: Page, fp: Fingerprint, oldLocator: string): Promise<boolean> {
     const target = normalizeLocator(oldLocator);
-    const candidate = buildCandidates(toRaw(fp)).find((c) => normalizeLocator(c.code) === target);
+    const candidate = buildCandidates(fingerprintToRaw(fp)).find((c) => normalizeLocator(c.code) === target);
     if (!candidate) return false;
     return (await candidate.locate(page).count().catch(() => 0)) === 1;
 }

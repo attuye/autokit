@@ -10,3 +10,13 @@ export function fingerprintOf(el: RawElement): Fingerprint {
   }
   return fp;
 }
+
+const EMPTY: RawElement = {
+  tag: "", type: null, role: null, name: "", label: "", placeholder: "",
+  testId: "", dataTest: "", id: "", nameAttr: "", text: "", form: "", heading: "",
+};
+
+// Turns a saved fingerprint back into a full element, for scoring
+export function fingerprintToRaw(fp: Fingerprint): RawElement {
+  return { ...EMPTY, ...fp };
+}

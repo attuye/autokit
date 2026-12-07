@@ -217,14 +217,20 @@ program
   .option("--ai", "use AI for every page (overrides the config)")
   .option("--headed", "show the browser while scanning")
   .option("--force", "overwrite existing spec files")
-  .action(async (opts: { config: string; out: string; ai?: boolean; headed?: boolean; force?: boolean }) => {
+  .option("--fresh-names", "ignore previous names and name every element from scratch")
+  .action(async (opts: { config: string; out: string; ai?: boolean; headed?: boolean; force?: boolean; freshNames?: boolean }) => {
     const { loadUiConfig } = await import("../modules/ui/config.js");
     const { generateUi } = await import("../modules/ui/generateUi.js");
     const { mkdir, writeFile } = await import("node:fs/promises");
     const { dirname, join } = await import("node:path");
 
     const pages = await loadUiConfig(opts.config, { ai: opts.ai });
-    const { files, outcomes } = await generateUi(pages, { headed: opts.headed });
+    const { buildFingerprints, readFingerprints, FINGERPRINTS_PATH } = await import("../modules/ui/fingerprints.js");
+    const existing = await readFingerprints(join(opts.out, FINGERPRINTS_PATH));
+    const { files, outcomes } = await generateUi(pages, {
+      headed: opts.headed,
+      previous: opts.freshNames ? undefined : existing,
+    });
 
     const { generateFixtures } = await import("../modules/ui/fixturesGen.js");
     const fixtures = generateFixtures(outcomes);
@@ -233,9 +239,6 @@ program
     const { generateSpecs } = await import("../modules/ui/specGen.js");
     const specs = generateSpecs(outcomes);
     files.push(...specs);
-
-    const { buildFingerprints, readFingerprints, FINGERPRINTS_PATH } = await import("../modules/ui/fingerprints.js");
-    const existing = await readFingerprints(join(opts.out, FINGERPRINTS_PATH));
     files.push(buildFingerprints(outcomes, existing));
 
     const { existsSync } = await import("node:fs");
@@ -257,7 +260,8 @@ program
       }
       const r = o.result!;
       const ai = o.page.ai ? ` · AI: ${r.aiRenamed} renamed, ${r.flows} flows` : "";
-      console.error(`✔ ${o.page.name}  ${r.total} elements · ${r.notUnique} need review${ai}`);
+      const keptNames = r.stableNames ? ` · ${r.stableNames} name(s) kept` : "";
+      console.error(`✔ ${o.page.name}  ${r.total} elements · ${r.notUnique} need review${ai}${keptNames}`);
       for (const w of r.warnings) console.error(`    ⚠ ${w}`);
     }
 

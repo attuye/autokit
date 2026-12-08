@@ -2,7 +2,8 @@ import type { Finding } from "../analyze/patterns.js";
 import type { TestStats } from "../flaky/analyze.js";
 import type { TestRecord } from "../flaky/reporter.js";
 import { formatMs, type SlowTest } from "../flaky/slow.js";
-import { AREAS, AREA_LABEL, type Area, type FailureGroupView, type FullReport, type ReportData, type RunSummary } from "./data.js";
+import { AREAS, AREA_LABEL, type Area, type FailureGroupView, type FullReport, type PerfReport, type PerfScenarioView, type ReportData, type RunSummary } from "./data.js";
+import { groupPerfFailures, type PerfFailureGroup, type PerfSummary } from "../perf/results.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -108,6 +109,17 @@ footer{margin-top:32px;text-align:center;color:var(--muted);font-size:12px}
 .area-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 .area-body{display:flex;gap:16px;align-items:center}
 .area-go{margin-top:14px;color:var(--accent);font-weight:600}
+.grid-areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.perf-row{display:flex;gap:8px;align-items:center;padding:3px 0}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:4px 0 8px}
+.mini{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.mini .l{color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.mini .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+h3{font-size:12px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+ul.thr{list-style:none;margin:0;padding:0}
+ul.thr li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}
+ul.thr li:last-child{border-bottom:0}
+.budget{stroke:var(--fail);stroke-width:1.5;stroke-dasharray:4 3}
 @media print{.icon-btn,.toolbar,.tabs{display:none}.panel[hidden]{display:block}body{background:#fff}.card,.kpi,.area-card{box-shadow:none}details{display:block}details>*{display:block}}
 `;
 
@@ -179,6 +191,116 @@ function testRow(t: TestRecord): string {
     ? `<details><summary>${esc(t.error.slice(0, 90))}${t.error.length > 90 ? "…" : ""}</summary><pre>${esc(t.error)}</pre></details>`
     : "";
   return `<tr data-status="${s.cls}" data-ms="${t.durationMs}" data-text="${esc(text)}"><td><span class="pill ${s.cls}">${s.label}</span></td><td>${esc(t.title)}${error}</td><td class="file">${esc(t.file)}${t.project ? `<br>${esc(t.project)}` : ""}</td><td class="num">${esc(formatMs(t.durationMs))}</td><td class="num">${t.retries}</td></tr>`;
+}
+
+// ---------- performance ----------
+
+const ms = (n?: number) => (n === undefined ? "–" : n < 10 ? `${n.toFixed(1)}ms` : n < 1000 ? `${Math.round(n)}ms` : `${(n / 1000).toFixed(2)}s`);
+const pctRate = (n: number) => `${(n * 100).toFixed(n > 0 && n < 0.01 ? 2 : 1)}%`;
+
+const PERF_STATUS: Record<PerfSummary["status"], { cls: string; text: string }> = {
+  pass: { cls: "pass", text: "Passed" },
+  warn: { cls: "flaky", text: "Checks failed" },
+  fail: { cls: "fail", text: "Thresholds failed" },
+};
+
+function thresholdValue(t: PerfSummary["thresholds"][number]): string {
+  if (t.actual === undefined) return "";
+  return t.unit === "ms" ? ms(t.actual) : t.unit === "%" ? pctRate(t.actual) : String(Math.round(t.actual * 100) / 100);
+}
+
+function perfFailureGroup(g: PerfFailureGroup): string {
+  const n = g.checks.length;
+  const list = g.checks.map((c) => `<li>${esc(c.name)} <span class="muted">· ${c.fails} of ${c.passes + c.fails} failed</span></li>`).join("");
+  const response = g.message
+    ? `<pre>${esc(g.message)}</pre>`
+    : `<div class="muted">The response wasn't captured: run the script with <code>autokit perf</code> to see what the API returned.</div>`;
+  return `<div class="group"><div class="group-head"><span class="tag fail">${n} check${n > 1 ? "s" : ""}</span><strong>${esc(g.label)}</strong></div>${response}<ul class="plain">${list}</ul></div>`;
+}
+
+function p95Chart(v: PerfScenarioView): string {
+  const W = 12, GAP = 5, H = 64;
+  const budget = v.latest.thresholds.find((t) => t.metric === "http_req_duration" && /^p\(95\)\s*</.test(t.expr));
+  const limit = budget ? Number(budget.expr.split("<")[1]) : NaN;
+  const max = Math.max(...v.history.map((h) => h.latency.p95 ?? 0), Number.isFinite(limit) ? limit : 0, 1);
+  const width = 20 * (W + GAP) - GAP;
+  const bars = v.history.map((h, i) => {
+    const bh = Math.max(1, ((h.latency.p95 ?? 0) / max) * H);
+    const cls = h.status === "fail" ? "s-fail" : h.status === "warn" ? "s-flaky" : "s-pass";
+    return `<g><title>${esc(when(h.finishedAt))} · p95 ${esc(ms(h.latency.p95))}</title><rect x="${i * (W + GAP)}" y="${(H - bh).toFixed(1)}" width="${W}" height="${bh.toFixed(1)}" class="${cls}"/></g>`;
+  });
+  const y = (H - (limit / max) * H).toFixed(1);
+  const line = Number.isFinite(limit)
+    ? `<line x1="0" x2="${width}" y1="${y}" y2="${y}" class="budget" vector-effect="non-scaling-stroke"><title>Budget: p95 under ${esc(ms(limit))}</title></line>`
+    : "";
+  return `<svg class="history" viewBox="0 0 ${width} ${H}" preserveAspectRatio="none" role="img" aria-label="p95 over the last ${v.history.length} runs">${bars.join("")}${line}</svg>`;
+}
+
+function perfCard(v: PerfScenarioView): string {
+  const s = v.latest;
+  const st = PERF_STATUS[s.status];
+  const totalChecks = s.checks.passes + s.checks.fails;
+  const mini = (l: string, val: string, cls = "") => `<div class="mini"><div class="l">${l}</div><div class="v ${cls}">${esc(val)}</div></div>`;
+
+  const thresholds = s.thresholds.length
+    ? `<ul class="thr">${s.thresholds.map((t) =>
+      `<li><span class="pill ${t.ok ? "pass" : "fail"}">${t.ok ? "✓" : "✗"}</span><code>${esc(t.metric)}</code>${esc(t.expr)}${t.actual !== undefined ? `<span class="muted">· actual ${esc(thresholdValue(t))}</span>` : ""}</li>`).join("")}</ul>`
+    : `<div class="empty">No thresholds defined.</div>`;
+
+  const checks = s.checkList.length
+    ? `<table><thead><tr><th>Check</th><th class="num">Passed</th><th class="num">Failed</th></tr></thead><tbody>${s.checkList.map((c) =>
+      `<tr><td>${esc(c.name)}</td><td class="num">${c.passes}</td><td class="num"${c.fails ? ' style="color:var(--fail)"' : ""}>${c.fails}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">No checks in this scenario.</div>`;
+
+  return `<section class="card">
+  <div class="panel-head">
+    <div><h2>${esc(s.scenario)} <span class="tag">${esc(s.profile ?? "custom")}</span></h2>
+    <div class="muted">${esc(when(s.finishedAt))} · up to ${s.vusMax} VUs · ${esc(ms(s.durationMs))}</div></div>
+    <span class="badge ${st.cls}">${st.text}</span>
+  </div>
+  <div class="minis">
+    ${mini("p95", ms(s.latency.p95))}${mini("Median", ms(s.latency.med))}${mini("Average", ms(s.latency.avg))}${mini("Max", ms(s.latency.max))}
+    ${mini("Requests", String(s.requests))}${mini("Req/s", s.rps.toFixed(1))}
+    ${mini("Errors", pctRate(s.failedRate), s.failedRate ? "fail" : "pass")}
+    ${mini("Checks", totalChecks ? pctRate(s.checks.passes / totalChecks) : "–", s.checks.fails ? "fail" : "pass")}
+  </div>
+  ${s.failures.length ? `<h3>Failures by cause</h3>${groupPerfFailures(s.failures).map(perfFailureGroup).join("")}` : ""}
+  ${v.history.length > 1 ? `<h3>p95 over the last ${v.history.length} runs</h3>${p95Chart(v)}` : ""}
+  <div class="grid2"><div><h3>Thresholds</h3>${thresholds}</div><div><h3>Checks</h3>${checks}</div></div>
+</section>`;
+}
+
+function perfPanel(p: PerfReport | undefined): string {
+  if (!p) {
+    return `<section class="card"><div class="empty">No k6 results yet. Generate scripts with <code>autokit gen-k6</code>, then run a scenario from your project root: each run is saved to <code>.autokit/perf</code>.</div></section>`;
+  }
+  return p.scenarios.map(perfCard).join("");
+}
+
+function perfOverviewCard(p: PerfReport | undefined): string {
+  if (!p) return `<a class="area-card" href="#perf"><div class="l">Performance</div><div class="empty">No k6 results recorded yet.</div></a>`;
+  const st = p.failed ? PERF_STATUS.fail : p.warned ? PERF_STATUS.warn : PERF_STATUS.pass;
+  const rows = p.scenarios.slice(0, 4).map((v) =>
+    `<div class="perf-row"><span class="pill ${PERF_STATUS[v.latest.status].cls}">${v.latest.status === "pass" ? "✓" : "✗"}</span>${esc(v.latest.scenario)}<span class="muted">${esc(v.latest.profile ?? "")} · p95 ${esc(ms(v.latest.latency.p95))}</span></div>`).join("");
+  const more = p.scenarios.length > 4 ? ` · ${p.scenarios.length} scenarios` : "";
+  return `<a class="area-card" href="#perf">
+    <div class="area-top"><div class="l">Performance</div><span class="badge ${st.cls}">${st.text}</span></div>
+    ${rows}
+    <div class="muted" style="margin-top:6px">Latest run ${esc(when(p.scenarios[0].latest.finishedAt))}${more}</div>
+    <div class="area-go">Open performance details →</div>
+  </a>`;
+}
+
+function perfAttention(p: PerfReport | undefined): string[] {
+    return (p?.scenarios ?? []).filter((v) => v.latest.status !== "pass").map((v) => {
+        const s = v.latest;
+        const failed = s.thresholds.filter((t) => !t.ok);
+        const evidence = failed.length
+            ? failed.map((t) => `${t.metric} ${t.expr}${t.actual !== undefined ? ` (actual ${thresholdValue(t)})` : ""}`).join(", ")
+            : `${s.checks.fails} of ${s.checks.passes + s.checks.fails} checks failed`;
+        const first = groupPerfFailures(s.failures)[0];
+        return `<div class="finding ${s.status === "fail" ? "high" : "medium"}"><div class="t"><span class="tag">Performance</span> ${esc(s.scenario)}${s.profile ? ` (${esc(s.profile)})` : ""}: ${s.status === "fail" ? "thresholds failed" : "checks failed"}</div><div class="muted">${esc(evidence)}</div>${first?.message ? `<pre>${esc(first.message)}</pre>` : ""}</div>`;
+    });
 }
 
 // ---------- script ----------
@@ -333,15 +455,18 @@ function areaCard(area: Area, d: ReportData | undefined): string {
 }
 
 function overviewPanel(f: FullReport): string {
-  const items = AREAS.flatMap((a) => {
-    const d = f[a];
-    return d ? [
-      ...d.findings.filter((x) => x.severity === "high" || x.severity === "medium").map((x) => findingCard(x, a)),
-      ...d.failing.map((s) => failingRow(s, a)),
-    ] : [];
-  });
+  const items = [
+    ...AREAS.flatMap((a) => {
+      const d = f[a];
+      return d ? [
+        ...d.findings.filter((x) => x.severity === "high" || x.severity === "medium").map((x) => findingCard(x, a)),
+        ...d.failing.map((s) => failingRow(s, a)),
+      ] : [];
+    }),
+    ...perfAttention(f.perf),
+  ];
   return `
-  <div class="grid2">${AREAS.map((a) => areaCard(a, f[a])).join("")}</div>
+  <div class="grid-areas">${AREAS.map((a) => areaCard(a, f[a])).join("")}${perfOverviewCard(f.perf)}</div>
   <section class="card"><h2>Needs attention</h2>${items.length ? items.join("") : `<div class="empty">Nothing needs attention: the latest runs are clean.</div>`}</section>`;
 }
 
@@ -349,11 +474,14 @@ function overviewPanel(f: FullReport): string {
 
 export function renderReport(f: FullReport): string {
   const latest = AREAS.map((a) => f[a]?.run).filter((r): r is RunSummary => !!r);
-  const overall = latest.length
-    ? runStatus({ failed: latest.reduce((n, r) => n + r.failed, 0), flaky: latest.reduce((n, r) => n + r.flaky, 0) })
-    : { cls: "flaky", text: "No tests recorded" };
-  const tab = (id: string, label: string, d?: ReportData) =>
-    `<a class="tab" href="#${id}" data-tab="${id}" role="tab">${label}${d?.run.failed ? `<span class="tab-n">${d.run.failed}</span>` : ""}</a>`;
+  const failed = latest.reduce((n, r) => n + r.failed, 0) + (f.perf?.failed ?? 0);
+  const warned = latest.reduce((n, r) => n + r.flaky, 0) + (f.perf?.warned ?? 0);
+  const overall = !latest.length && !f.perf ? { cls: "flaky", text: "No results recorded" }
+    : failed ? { cls: "fail", text: "Failed" }
+      : warned ? { cls: "flaky", text: "Passed with warnings" }
+        : { cls: "pass", text: "Passed" };
+  const tab = (id: string, label: string, failCount = 0) =>
+    `<a class="tab" href="#${id}" data-tab="${id}" role="tab">${label}${failCount ? `<span class="tab-n">${failCount}</span>` : ""}</a>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -378,12 +506,13 @@ export function renderReport(f: FullReport): string {
   </header>
 
   <nav class="tabs" role="tablist">
-    ${tab("overview", "Overview")}${tab("ui", "UI", f.ui)}${tab("api", "API", f.api)}
+        ${tab("overview", "Overview")}${tab("ui", "UI", f.ui?.run.failed)}${tab("api", "API", f.api?.run.failed)}${tab("perf", "Performance", f.perf?.failed)}
   </nav>
 
   <div class="panel" data-panel="overview">${overviewPanel(f)}</div>
   <div class="panel" data-panel="ui">${areaPanel("ui", f.ui)}</div>
   <div class="panel" data-panel="api">${areaPanel("api", f.api)}</div>
+  <div class="panel" data-panel="perf">${perfPanel(f.perf)}</div>
 
   <footer>Generated by AutoKit · AddisVerify</footer>
 </div>

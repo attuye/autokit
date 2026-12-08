@@ -40,7 +40,7 @@ function renderGroup(op: ApiOperation, disabledReason?: string): string[] {
   return lines.map((l) => `  ${l}`);
 }
 
-function renderScenario(ops: ApiOperation[]): string {
+function renderScenario(ops: ApiOperation[], name: string): string {
   let active = 0;
   const blocks = ops.map((op) => {
     if (!SAFE_METHODS.has(op.method)) {
@@ -59,8 +59,10 @@ function renderScenario(ops: ApiOperation[]): string {
     `import * as api from "../lib/client.ts";`,
     `import { buildOptions } from "../lib/config.ts";`,
     `import { expectations } from "../lib/checks.ts";`,
+    `import { autokitSummary } from "../lib/summary.ts";`,
     ``,
     `export const options = buildOptions();`,
+    `export const handleSummary = autokitSummary(${JSON.stringify(name)});`,
     ``,
     `export default function (): void {`,
     ...(active ? [] : [`  // No read-only endpoints without IDs in this group: enable the ones you need below`, ``]),
@@ -77,9 +79,11 @@ function renderAll(tags: string[]): string {
   return [
     HEADER,
     `import { buildOptions } from "../lib/config.ts";`,
+    `import { autokitSummary } from "../lib/summary.ts";`,
     ...names.map((n) => `import ${n.fn} from "./${n.file}.ts";`),
     ``,
     `export const options = buildOptions();`,
+    `export const handleSummary = autokitSummary("all");`,
     ``,
     `// Runs every group's scenario in one iteration`,
     `export default function (): void {`,
@@ -94,7 +98,7 @@ export function generateK6Scenarios(spec: ApiSpec): OutputFile[] {
   return [
     ...tags.map((tag) => ({
       path: `scenarios/${toIdentifier(tag)}.ts`,
-      content: renderScenario(spec.operations.filter((o) => o.tag === tag)),
+      content: renderScenario(spec.operations.filter((o) => o.tag === tag), toIdentifier(tag)),
       overwrite: false,
     })),
     { path: "scenarios/all.ts", content: renderAll(tags), overwrite: false },

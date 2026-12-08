@@ -64,6 +64,12 @@ function renderConfig(spec: ApiSpec, envVar: string, budget: Budget): string {
     `  };`,
     `}`,
     ``,
+    `// Name of this run's load, used in result file names: "smoke", "load", or "20vus-2m"`,
+    `export function profileName(): string {`,
+    `  if (__ENV.VUS && __ENV.DURATION) return __ENV.VUS + "vus-" + __ENV.DURATION;`,
+    `  return (__ENV.PROFILE || "smoke").toLowerCase();`,
+    `}`,
+    ``,
   ].join("\n");
 }
 
@@ -161,6 +167,37 @@ const TSCONFIG = JSON.stringify(
   2
 ) + "\n";
 
+const SUMMARY = HEADER + [
+  `import { textSummary } from "https://jslib.k6.io/k6-summary/0.0.2/index.js";`,
+  `import { profileName } from "./config.ts";`,
+  ``,
+  `// Saves each run for "autokit report" and keeps k6's normal console summary.`,
+  `// Run k6 from your project root. The folder must exist: autokit gen-k6 creates it.`,
+  `// Elsewhere (e.g. CI): mkdir it first, or point -e AUTOKIT_RESULTS_DIR=... at an existing folder.`,
+  `const RESULTS_DIR = (__ENV.AUTOKIT_RESULTS_DIR || ".autokit/perf").replace(/\\/$/, "");`,
+  ``,
+  `export function autokitSummary(scenario: string) {`,
+  `  return function handleSummary(data: Record<string, unknown>): Record<string, string> {`,
+  `    const finishedAt = new Date().toISOString();`,
+  `    const profile = profileName();`,
+  `    const file = RESULTS_DIR + "/" + scenario + "-" + profile + "-" + finishedAt.replace(/[:.]/g, "-") + ".json";`,
+  `    return {`,
+  `      stdout: textSummary(data, { indent: " ", enableColors: true }),`,
+  `      [file]: JSON.stringify({ autokit: 1, scenario, profile, finishedAt, data }),`,
+  `    };`,
+  `  };`,
+  `}`,
+  ``,
+].join("\n");
+
+const JSLIB_TYPES = HEADER + [
+  `// k6 loads this module from the URL at run time; TypeScript needs its type declared here.`,
+  `declare module "https://jslib.k6.io/k6-summary/0.0.2/index.js" {`,
+  `  export function textSummary(data: unknown, options?: { indent?: string; enableColors?: boolean }): string;`,
+  `}`,
+  ``,
+].join("\n");
+
 export function generateK6Client(
   spec: ApiSpec,
   envVar: string,
@@ -170,6 +207,8 @@ export function generateK6Client(
   return [
     { path: "lib/config.ts", content: renderConfig(spec, envVar, budget) },
     { path: "lib/client.ts", content: HEADER + [...HELPERS, ...fns, ""].join("\n") },
+    { path: "lib/summary.ts", content: SUMMARY },
+    { path: "lib/jslib.d.ts", content: JSLIB_TYPES },
     { path: "tsconfig.json", content: TSCONFIG, overwrite: false },
   ];
 }

@@ -326,6 +326,9 @@ program
       opts.out,
       { force: opts.force }
     );
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(".autokit/perf", { recursive: true });
+    console.log("✔ k6 results will be saved to .autokit/perf (run k6 from this folder)");
     console.error(`ℹ Run: k6 run -e ${envVar}=<url> -e PROFILE=smoke|load|stress|spike|soak <script>.ts  (needs k6 v1.0+)`);
     console.error("ℹ Editor types: npm i -D @types/k6");
   });
@@ -571,28 +574,36 @@ program
     if (failed) console.log(`\n${rest.length} failure(s) not explained by a pattern${rest.length ? ": see autokit flaky, or the test report" : ""}`);
   });
 
-  program
+program
   .command("report")
   .description("Create a shareable HTML report: latest run, analysis, flaky and slow tests")
   .option("-f, --file <path>", "test history", ".autokit/runs.jsonl")
   .option("-o, --out <file>", "where to write the report", ".autokit/report.html")
   .option("--open", "open the report in your browser")
-  .action(async (opts: { file: string; out: string; open?: boolean }) => {
-    const { mkdir, writeFile } = await import("node:fs/promises");
+  .option("--perf <dir>", "k6 results folder", ".autokit/perf")
+  .action(async (opts: { file: string; out: string; perf: string; open?: boolean }) => {
+    const { mkdir, readdir, readFile, writeFile } = await import("node:fs/promises");
     const { basename, dirname, join, resolve } = await import("node:path");
     const { loadRuns } = await import("../modules/flaky/analyze.js");
     const { readJson } = await import("../modules/doctor/checks.js");
     const { buildFullReport } = await import("../modules/report/data.js");
     const { renderReport } = await import("../modules/report/html.js");
-    
 
-    const runs = await loadRuns(opts.file);
-    if (!runs.length) throw new Error(`No runs in ${opts.file}. Run your tests with the AutoKit reporter first.`);
+
+    const { parsePerfRecord } = await import("../modules/perf/results.js");
+
+    const runs = await loadRuns(opts.file).catch(() => []);
+    const perfFiles = (await readdir(opts.perf).catch(() => [] as string[])).filter((f) => f.endsWith(".json"));
+    const perf = (await Promise.all(perfFiles.map((f) => readFile(join(opts.perf, f), "utf8").then(parsePerfRecord))))
+      .filter((r): r is NonNullable<typeof r> => r !== undefined);
+    if (!runs.length && !perf.length) {
+      throw new Error(`No results found: ${opts.file} has no test runs and ${opts.perf} has no k6 results. Run your tests with the AutoKit reporter, or a gen-k6 scenario, first.`);
+    }
 
     const project = readJson<{ name?: string }>(join(process.cwd(), "package.json"))?.name ?? basename(process.cwd());
     const file = resolve(opts.out);
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, renderReport(buildFullReport(runs, project)), "utf8");
+    await writeFile(file, renderReport(buildFullReport(runs, project, new Date(), perf)), "utf8");
     console.log(`✔ Report written to ${file}`);
 
     if (opts.open) {
@@ -601,7 +612,55 @@ program
       exec(cmd);
     }
   });
-  
+
+program
+  .command("perf")
+  .description("Run a k6 script and save the API's failing responses with its results (k6 options go after the script)")
+  .argument("<script>", "k6 script, e.g. perf/scenarios/pet.ts")
+  .argument("[k6args...]", "k6 run options, e.g. -e PROFILE=smoke")
+  .allowUnknownOption()
+  .action(async () => {
+    const { spawn } = await import("node:child_process");
+    const { readdir, readFile, stat, writeFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const { createInterface } = await import("node:readline");
+    const { attachFailures, parseK6Log } = await import("../modules/perf/capture.js");
+
+    // Everything after "perf" goes to k6 unchanged: the script and options like -e NAME=value
+    const args = process.argv.slice(process.argv.indexOf("perf") + 1);
+    const dir = ".autokit/perf";
+    const started = Date.now();
+    const failures = new Map<string, string>();
+
+    const child = spawn("k6", ["run", "--log-format=json", ...args], { stdio: ["inherit", "inherit", "pipe"] });
+    createInterface({ input: child.stderr! }).on("line", (line) => {
+      const entry = parseK6Log(line);
+      if (!entry) return void process.stderr.write(line + "\n");
+      process.stderr.write(`${entry.level.toUpperCase()} ${entry.msg}\n`);
+      if (entry.failure && !failures.has(entry.failure.check)) failures.set(entry.failure.check, entry.failure.message);
+    });
+    const code = await new Promise<number>((resolve, reject) => {
+      child.on("error", (e: NodeJS.ErrnoException) =>
+        reject(e.code === "ENOENT" ? new Error("k6 not found. Install it from https://grafana.com/docs/k6/latest/set-up/install-k6/") : e));
+      child.on("close", (c) => resolve(c ?? 1));
+    });
+
+    // The results file this run wrote: the newest one changed since we started
+    let newest: { file: string; mtime: number } | undefined;
+    for (const f of (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith(".json"))) {
+      const mtime = (await stat(join(dir, f))).mtimeMs;
+      if (mtime >= started && (!newest || mtime > newest.mtime)) newest = { file: join(dir, f), mtime };
+    }
+    if (!newest) {
+      console.log("ℹ No results file was written: does the script export handleSummary, and does .autokit/perf exist?");
+    } else if (failures.size) {
+      const updated = attachFailures(await readFile(newest.file, "utf8"), [...failures].map(([check, message]) => ({ check, message })));
+      if (updated) await writeFile(newest.file, updated, "utf8");
+      console.log(`✔ ${failures.size} failing check(s) captured in ${newest.file}`);
+    }
+    process.exitCode = code;
+  });
+
 program.parseAsync().catch((err: Error) => {
   console.error(`✖ ${err.message.split("\n")[0]}`);
   process.exit(1);

@@ -3,6 +3,7 @@ import { analyze, type TestStats } from "../flaky/analyze.js";
 import { CATEGORY_LABEL, categorize, groupFailures } from "../flaky/categorize.js";
 import type { RunRecord, TestRecord } from "../flaky/reporter.js";
 import { slowTests, type SlowTest } from "../flaky/slow.js";
+import { summarizePerf, type PerfRecord, type PerfSummary } from "../perf/results.js";
 
 export interface RunSummary {
     startedAt: string;
@@ -110,12 +111,45 @@ export interface FullReport {
     generatedAt: string;
     ui?: ReportData;   // undefined = no UI tests in the history
     api?: ReportData;
+    perf?: PerfReport; // undefined = no k6 results
 }
 
-export function buildFullReport(runs: RunRecord[], project: string, now = new Date()): FullReport {
+export function buildFullReport(runs: RunRecord[], project: string, now = new Date(), perf: PerfRecord[] = []): FullReport {
     const forArea = (area: Area) => {
         const own = runs.map((r) => runForArea(r, area)).filter((r) => r.tests.length > 0);
         return own.length ? buildReportData(own, project, now) : undefined;
     };
-    return { project, generatedAt: now.toISOString(), ui: forArea("ui"), api: forArea("api") };
+    return { project, generatedAt: now.toISOString(), ui: forArea("ui"), api: forArea("api"), perf: buildPerf(perf) };
+}
+
+// ---------- performance ----------
+
+export interface PerfScenarioView {
+    key: string;            // "pet|smoke"
+    latest: PerfSummary;
+    history: PerfSummary[]; // oldest first, at most 20
+}
+
+export interface PerfReport {
+    scenarios: PerfScenarioView[]; // newest first
+    failed: number;                // latest runs with a failed threshold
+    warned: number;                // latest runs with failed checks only
+}
+
+export function buildPerf(records: PerfRecord[]): PerfReport | undefined {
+    if (!records.length) return undefined;
+    const groups = new Map<string, PerfSummary[]>();
+    for (const r of records) {
+        const key = `${r.scenario}|${r.profile ?? ""}`;
+        groups.set(key, [...(groups.get(key) ?? []), summarizePerf(r)]);
+    }
+    const scenarios = [...groups].map(([key, list]) => {
+        const history = list.sort((a, b) => a.finishedAt.localeCompare(b.finishedAt)).slice(-20);
+        return { key, latest: history[history.length - 1], history };
+    }).sort((a, b) => b.latest.finishedAt.localeCompare(a.latest.finishedAt));
+    return {
+        scenarios,
+        failed: scenarios.filter((s) => s.latest.status === "fail").length,
+        warned: scenarios.filter((s) => s.latest.status === "warn").length,
+    };
 }

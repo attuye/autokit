@@ -4,7 +4,7 @@
 
 **An automation assistant for Playwright test suites** · by AddisVerify
 
-AutoKit generates page objects, API tests and k6 performance scripts, analyzes your test history, and heals locators broken by UI changes.
+AutoKit generates page objects, API tests and k6 performance scripts, analyzes your test history, heals locators broken by UI changes, and puts UI, API and performance results in one HTML report.
 
 - **Rules first, AI optional.** Every core feature works offline and gives the same output every time. AI (a local LLM through Ollama) only refines the results, and its output is validated before use.
 - **Built for real apps.** It handles pages behind login, scoped scans and SPAs, and gives clear hints when something doesn't match.
@@ -17,14 +17,20 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 
 | Command | What it does |
 |---|---|
-| `autokit gen-po <url>` | Generates a Playwright page object from a live page |
-| `autokit gen-ui` | Generates page objects, fixtures and starter specs for many pages from a config file |
+| `autokit init` | Sets up a project: config file, reporter, retries, `.gitignore` |
+| `autokit doctor` | Checks the setup and explains each problem it finds |
 | `autokit login <url>` | Saves a logged-in session for scanning protected pages |
-| `autokit gen-api <spec>` | Generates typed API clients and tests from an OpenAPI spec, with response schema validation |
+| `autokit gen-po <url>` | Generates a Playwright page object from a live page |
+| `autokit crawl <url>` | Finds your app's pages and adds them to `autokit.ui.json` |
+| `autokit gen-ui` | Generates page objects, fixtures and starter specs for many pages from a config file |
+| `autokit gen-api <spec>` | Generates typed API clients, tests and CRUD lifecycle tests from an OpenAPI spec, with response schema validation |
 | `autokit gen-k6 <spec>` | Generates k6 performance scripts (TypeScript) with load profiles and thresholds |
+| `autokit perf <script>` | Runs a k6 script and saves its results, including the API's failing responses |
 | `autokit flaky` | Finds flaky and consistently failing tests, grouped by root cause |
 | `autokit slow` | Ranks the slowest tests and shows their share of total test time |
+| `autokit analyze` | Explains the latest run: environment problems, regressions, shared root causes |
 | `autokit heal` | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking |
+| `autokit report` | One self-contained HTML report: Overview · UI · API · Performance |
 
 ---
 
@@ -48,10 +54,60 @@ npm i -D path/to/autokit
 
 This adds a `file:` dependency, which keeps working across future `npm install` runs. After changing AutoKit, run `npm run build` in the autokit folder and the project picks up the new version.
 
+To use the `autokit` command directly in any folder, run `npm link` once in the autokit folder. Otherwise, use `npx autokit ...` inside your project.
+
 **Requirements:** Node.js 20+, and `@playwright/test` in your project. Optional extras:
 - [Ollama](https://ollama.com), for `--ai`
-- [k6](https://grafana.com/docs/k6/) v1.0+, for running `gen-k6` scripts
+- [k6](https://grafana.com/docs/k6/) v1.0+, for running `gen-k6` scripts and `autokit perf`
 - `ajv` and `ajv-formats` in your project, for `gen-api` schema validation
+
+---
+
+## Quick start
+
+```bash
+autokit init                          # config, reporter, retries, .gitignore
+autokit doctor                        # check the setup
+autokit login https://staging.myapp.com/login
+autokit crawl https://staging.myapp.com
+autokit gen-ui
+autokit gen-api https://petstore3.swagger.io/api/v3/openapi.json -o tests/api/petstore
+autokit gen-k6 https://petstore3.swagger.io/api/v3/openapi.json -o perf
+npx playwright test
+autokit perf perf/scenarios/all.ts -e PROFILE=smoke -e SWAGGER_PETSTORE_BASE_URL=http://localhost:8080/api/v3
+autokit report --open
+```
+
+Every command has `--help` with its full list of options.
+
+---
+
+## Set up a project: `init`
+
+```bash
+autokit init
+```
+
+- Creates `autokit.ui.json`. It can be filled from a list of pages, or later by `crawl`.
+- Adds the AutoKit reporter to `playwright.config`.
+- Makes sure retries are on, because flaky detection needs them.
+- Adds `.autokit/` to `.gitignore`.
+
+It's safe to run more than once: anything already set up is left as it is.
+
+---
+
+## Check the setup: `doctor`
+
+```bash
+autokit doctor
+```
+
+Checks the things that commonly go wrong, and explains how to fix each one:
+- the AutoKit reporter is missing from `playwright.config`
+- `.autokit/` isn't in `.gitignore`, so session cookies could be committed
+- a saved session is missing
+- an API base URL variable isn't set. When that happens, the generated API tests use the spec's default server, which may be a public one.
 
 ---
 
@@ -123,13 +179,23 @@ autokit gen-po https://staging.myapp.com/dashboard --auth .autokit/auth.json
 
 A browser opens and you log in by hand, so it works with OTP, SSO and captchas. The session is saved for later scans. If a scan gets redirected (e.g. the session expired), AutoKit warns you instead of silently generating a page object for the login screen.
 
-> ⚠ The session file contains real cookies. Add `.autokit/` to `.gitignore`.
+> ⚠ The session file contains real cookies. Add `.autokit/` to `.gitignore` (`autokit init` does this for you).
+
+---
+
+## Find pages: `crawl`
+
+```bash
+autokit crawl https://staging.myapp.com
+```
+
+Follows the links on your app and adds the pages it finds to `autokit.ui.json`. Pages that are already in the config keep their settings. Links that would end the session, such as Logout, are skipped. See `autokit crawl --help` for the options.
 
 ---
 
 ## Many pages at once: `gen-ui`
 
-Describe your pages once in `autokit.ui.json`:
+Describe your pages once in `autokit.ui.json`, by hand or with `crawl`:
 
 ```json
 {
@@ -158,11 +224,14 @@ tests/ui/
 - **Stable names**: elements that match their previous fingerprint keep their previous property names, so regenerating never breaks your specs. Use `--fresh-names` to opt out.
 - **Safe batches**: redirects (an expired session), HTTP errors and empty pages fail that page with ✖ instead of generating a page object for the wrong page. Its previous fingerprints are kept.
 - **Auth by default**: when `auth` is set at the top, every page uses it unless it says `"auth": false`. Session paths are resolved relative to the config file.
+- **Partial runs**: `--only` and `--new` limit a run to some pages, so a big config doesn't rescan everything.
 
 | Option | Description |
 |---|---|
 | `-c, --config <file>` | Config file (default `autokit.ui.json`) |
 | `-o, --out <dir>` | Output folder (default `tests/ui`) |
+| `--only <names>` | Only these pages, e.g. `--only LoginPage` |
+| `--new` | Only pages that haven't been generated yet |
 | `--ai` | Use AI for every page |
 | `--force` | Overwrite existing specs |
 | `--fresh-names` | Ignore previous names |
@@ -181,15 +250,16 @@ autokit gen-api https://petstore3.swagger.io/api/v3/openapi.json -o tests/api/pe
 ```
 tests/api/petstore/
 ├── clients/          # typed clients per tag, schemas, validator (regenerated)
-└── tests/            # one spec per tag (yours: never overwritten without --force)
+└── tests/            # one spec per tag + lifecycle specs (yours: never overwritten without --force)
 ```
 
 - **Typed clients**: one class per tag, one method per endpoint. Enums become unions (`status?: "available" | "pending" | "sold"`).
 - **Tests**: a happy path per endpoint, plus 404 and missing-required-field tests **when the spec documents them**.
-- **Sample data** from the spec's examples, defaults and enums.
+- **CRUD lifecycle tests**: when a resource supports create → read → update → delete, a serial test chains them with the **real ID** returned by create, and checks that the resource is gone at the end. `--list` shows the lifecycles AutoKit detected.
+- **Sample data** from the spec's examples, defaults and enums. Created resources get unique IDs, so repeated runs don't collide.
 - **Response schema validation** with Ajv, with readable errors (`"/0 must have required property 'name'"`).
-- **Base URL per spec**, overridable with a dedicated env var (e.g. `SWAGGER_PETSTORE_BASE_URL`) that won't collide with your project's other variables.
-- **The response body is shown** in the failure message, so you see the server's error, not just the status.
+- **Base URL per spec**, overridable with a dedicated env var (e.g. `SWAGGER_PETSTORE_BASE_URL`) that won't collide with your project's other variables. If it's unset, the tests warn and use the spec's server. Set `AUTOKIT_REQUIRE_BASE_URL=1` to make an unset variable an error instead, which is recommended in CI.
+- **The response body is shown** in the failure message, so you see the server's error, not just the status: `HTTP 400 (expected 200): No Name provided. Try again?`
 
 On the Swagger Petstore, the generated suite found 7 places where the API doesn't match its own spec, with no hand-written tests:
 
@@ -202,7 +272,7 @@ On the Swagger Petstore, the generated suite found 7 places where the API doesn'
 
 | Option | Description |
 |---|---|
-| `--list` | Only list the operations found |
+| `--list` | Only list the operations and lifecycles found |
 | `-o, --out <dir>` | Output folder |
 | `--base-url-env <name>` | Name of the env var that overrides the base URL |
 | `--force` | Overwrite existing test files |
@@ -220,7 +290,7 @@ k6 run -e SWAGGER_PETSTORE_BASE_URL=http://localhost:8080/api/v3 -e PROFILE=load
 
 ```
 perf/
-├── lib/              # client, config (profiles, thresholds), checks (regenerated)
+├── lib/              # client, config, checks, summary (regenerated)
 ├── scenarios/        # one scenario per tag + all.ts (yours)
 └── tsconfig.json     # editor support (npm i -D @types/k6)
 ```
@@ -238,7 +308,12 @@ Uses the same spec model and sample data as `gen-api`, and outputs **native Type
 Or run a constant load with `-e VUS=20 -e DURATION=2m`.
 
 - **Thresholds**: p95 < 500ms, errors < 1%, checks > 99%; k6 exits with code 99 when a threshold fails. A safety net aborts the run if more than 10% of requests fail. Override per run with `-e P95_MS=800 -e MAX_ERROR_RATE=0.02`, or set the defaults with `--p95` and `--error-rate`.
-- **Response checks**: status, plus required fields, types and enums (`-e DEBUG_CHECKS=1` logs why a check failed).
+- **Response checks**: status, plus required fields, types and enums. When a check fails, the response is logged once per check per virtual user (`-e DEBUG_CHECKS=1` logs every failure):
+  ```
+  [autokit] loginUser body shape failed: GET /api/v3/user/login → HTTP 200 application/json: response is not valid JSON · body: Logged in user session: ...
+  ```
+  Query strings are hidden in these lines, because they can contain credentials.
+- **Results saved for the report**: each run is written to `.autokit/perf/<scenario>-<profile>-<time>.json`, and the normal console summary is kept. Run k6 from your project root; `gen-k6` creates the folder. In CI, create it first (`mkdir -p .autokit/perf`).
 - **Safe by default**: only read-only endpoints run. Endpoints that change data, or need existing IDs, are generated but commented out.
 - **Metrics grouped per endpoint** with `name` tags, so dynamic IDs don't explode the metrics.
 
@@ -249,13 +324,36 @@ Or run a constant load with `-e VUS=20 -e DURATION=2m`.
     http_req_failed    ✓ 'rate<0.01'  rate=0.00%
 ```
 
+Scenarios generated before results saving was added need two lines to save their results:
+
+```ts
+import { autokitSummary } from "../lib/summary.ts";
+export const handleSummary = autokitSummary("pet"); // the scenario's name
+```
+
 > Only load-test systems you own or are allowed to stress.
+
+---
+
+## Run performance tests: `perf`
+
+```bash
+autokit perf perf/scenarios/all.ts -e PROFILE=smoke -e SWAGGER_PETSTORE_BASE_URL=http://localhost:8080/api/v3
+```
+
+Runs `k6 run` with your script and options, unchanged. The results are saved like a plain k6 run, with one addition: k6 itself only keeps totals, so `autokit perf` collects the **API's failing responses** and adds them to the run's results file. The report can then show the actual error, not just "10 of 10 failed":
+
+```
+✔ 1 failing check(s) captured in .autokit/perf/all-smoke-2026-12-08T00-13-21-000Z.json
+```
+
+It exits with k6's exit code, so a crossed threshold still fails CI. Plain `k6 run` keeps working, just without the captured responses.
 
 ---
 
 ## Flaky and failing tests: `flaky`
 
-**1. Add the reporter** to `playwright.config.ts`:
+**1. Add the reporter** to `playwright.config.ts` (`autokit init` does this for you):
 
 ```ts
 reporter: [["list"], ["@addisverify/autokit/reporter"]],
@@ -295,7 +393,7 @@ Failing (6 tests · 3 causes)
 
 - **Flaky:** it passed only on retry, or keeps flipping between pass and fail across runs.
 - **Failing:** it failed in each of the last 3 runs, so it's broken, not flaky. Don't retry it; fix it.
-- Failures are **grouped by cause** (timeout, assertion, missing file, config/code error, network), so 30 red tests read as the 3 problems they really are.
+- Failures are **grouped by cause** (timeout, assertion, unexpected HTTP status, missing file, config/code error, network), so 30 red tests read as the 3 problems they really are. HTTP failures are grouped per status, so 404s and 500s stay apart.
 
 Options: `--all` (include stable tests), `--no-group`, `--min-runs <n>`, `--json` (for CI).
 
@@ -321,6 +419,28 @@ These 10 tests take 77% of total test time.
 It uses the **median** of passing runs, so one bad run or a timeout doesn't distort the ranking.
 
 Options: `-n, --top <n>`, `--over <seconds>`, `--json`.
+
+---
+
+## Explain a run: `analyze`
+
+```bash
+autokit analyze
+```
+
+Looks for patterns in the latest run, so you know where to start before debugging individual tests:
+
+| Finding | Meaning |
+|---|---|
+| Environment problem likely | Most failures got the same kind of status: 404/405 (wrong URL or path), 401/403 (credentials), 5xx (the server is failing) |
+| Server unreachable | Tests couldn't connect: is the server running? |
+| Setup failed | Other failures may only be consequences |
+| Many timeouts | The app may be slow or partly down |
+| Elements not found across pages | The session expired, or the UI changed (`autokit heal`) |
+| One root cause | Most failures share the same error |
+| New failures / fixed tests | Compared with the previous run |
+
+It also says how many failures no pattern explains: those are the ones to look at one by one. See `autokit analyze --help` for the options.
 
 ---
 
@@ -375,6 +495,31 @@ Run the tests **before** `heal`: it works from the latest run in `.autokit/runs.
 
 ---
 
+## The report: `report`
+
+```bash
+autokit report --open
+```
+
+One self-contained HTML file: no server, no internet, easy to share or attach to a CI run.
+
+- **Overview**: a card per area (UI, API, Performance), plus **Needs attention**, which collects the real problems from all areas in one list: regressions, environment problems, consistently failing tests and failed performance thresholds.
+- **UI** and **API**: each built from **its own latest run**, so a quick UI run doesn't hide your API results. Each shows the pass rate, run history, analysis, failures by cause, flaky, consistently failing and slow tests, and a searchable, sortable table of all tests.
+- **Performance**: per scenario and profile: p95, median, average and max latency, requests, errors and checks, each threshold with its **actual value**, a p95 trend against the budget, and **failures by cause** with the API's actual response (captured by `autokit perf`).
+
+A test counts as **API** when its Playwright project or file path contains `api`. Setup tests are left out, and everything else counts as **UI**.
+
+The report has light and dark themes, prints cleanly, and keeps the selected tab in the URL (`report.html#perf`), so a link opens the same tab.
+
+| Option | Description |
+|---|---|
+| `-f, --file <path>` | Test history (default `.autokit/runs.jsonl`) |
+| `--perf <dir>` | k6 results (default `.autokit/perf`) |
+| `-o, --out <file>` | Output file (default `.autokit/report.html`) |
+| `--open` | Open the report in your browser |
+
+---
+
 ## AI configuration
 
 AutoKit uses a local model through Ollama by default, so nothing leaves your machine.
@@ -384,7 +529,15 @@ AutoKit uses a local model through Ollama by default, so nothing leaves your mac
 | `AUTOKIT_MODEL` | `qwen3:8b` |
 | `OLLAMA_URL` | `http://localhost:11434` |
 
-The provider layer is swappable, so other providers can be added without touching the modules.
+Check the connection with `autokit ping-ai`. The provider layer is swappable, so other providers can be added without touching the modules.
+
+---
+
+## Security
+
+- **Never commit `.autokit/`.** It contains session cookies, test history and captured responses. `autokit init` adds it to `.gitignore`, and `autokit doctor` warns if it's missing.
+- **Captured k6 responses are trimmed.** Query strings are hidden, and bodies are cut to 300 characters, but they can still contain data, so treat `.autokit/perf/` as private.
+- **Only load-test systems you own or are allowed to stress.** Keep the `load`, `stress`, `spike` and `soak` profiles for your own environments, such as a local Docker container.
 
 ---
 
@@ -396,12 +549,29 @@ src/
 ├── modules/
 │   ├── page_objects/   # gen-po: naming, templates, AI refinement, stable names
 │   ├── ui/             # gen-ui: config, fixtures, specs, fingerprints
-│   ├── api/            # gen-api: spec loader, clients, tests, schema validation
-│   ├── perf/           # gen-k6: client, scenarios, profiles, response checks
+│   ├── crawl/          # crawl: link discovery, config merging
+│   ├── api/            # gen-api: spec loader, clients, tests, schema validation, CRUD lifecycles
+│   ├── perf/           # gen-k6 and perf: client, scenarios, checks, results capture
 │   ├── flaky/          # reporter, flaky analysis, failure grouping, slow tests
-│   └── heal/           # broken-locator detection, matching, apply, AI tie-break
+│   ├── analyze/        # failure patterns for a run
+│   ├── heal/           # broken-locator detection, matching, apply, AI tie-break
+│   ├── doctor/         # setup checks
+│   ├── init/           # project setup
+│   └── report/         # HTML report: data and rendering
 └── cli/                # command definitions
 ```
+
+---
+
+## Development
+
+```bash
+npm install
+npm test          # unit and end-to-end tests (Vitest)
+npm run build
+```
+
+The end-to-end tests generate real output and type-check it: page objects, fixtures and specs, API clients and tests, and the k6 scripts with their generated `tsconfig.json`. CI runs the suite on Ubuntu (Node 20, 22, 24) and Windows (Node 22).
 
 ---
 
@@ -415,8 +585,13 @@ src/
 - [x] API clients, tests and schema validation from OpenAPI
 - [x] k6 performance scripts with profiles and thresholds
 - [x] Self-healing locators with optional AI tie-break
-- [ ] Crawl mode for `gen-ui`
-- [ ] CRUD chaining in `gen-api` (create → read → update → delete with real IDs)
+- [x] Project setup and checks (`init`, `doctor`)
+- [x] Crawl mode for `gen-ui`
+- [x] CRUD chaining in `gen-api` (create → read → update → delete with real IDs)
+- [x] Run analysis (`analyze`)
+- [x] HTML report with UI, API and Performance tabs
+- [x] k6 results and failing responses in the report (`perf`)
+- [ ] Load OpenAPI specs from local URLs reliably, and keep the port in relative server URLs
 - [ ] Publish to npm
 
 ---

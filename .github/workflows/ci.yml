@@ -39,7 +39,31 @@ jobs:
 
       - name: Test
         run: npm test
+
+      # Source checks: the result is the same on every OS and Node version, so run them once
       - name: Knip
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run knip
+
       - name: Format
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run format:check
+
+  package:
+    name: Package smoke test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Packs the tarball, installs it in a fresh project, checks the CLI, reporter and report
+      - name: Smoke test the package
+        run: npm run smoke

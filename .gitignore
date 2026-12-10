@@ -8,3 +8,4 @@ generated/
 auth.json
 test-results/
 test/.tmp/
+*.tgz

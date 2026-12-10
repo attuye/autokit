@@ -52,7 +52,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepack": "npm run build",
-    "prepublishOnly": "npm test"
+    "prepublishOnly": "npm test",
+    "smoke": "node scripts/smoke-package.mjs"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addReporter, ensureGitignore, ensureRetries } from "../../src/modules/init/editors.js";
 
-const R = '["@addisverify/autokit/reporter"]';
+const R = '["@attuye/autokit/reporter"]';
 
 describe("addReporter", () => {
   it("adds to a reporter array", () => {

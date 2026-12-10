@@ -21,7 +21,7 @@ import { registerReport } from "./commands/report.js";
 
 export function buildProgram(): Command {
   const program = new Command();
-  program.name("autokit").description("AddisVerify automation assistant for Playwright suites").version("0.1.0");
+  program.name("autokit").description("Automation assistant for Playwright suites").version("0.1.0");
 
   // Setup
   registerInit(program);

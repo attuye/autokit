@@ -16,7 +16,7 @@ const warn = (title: string, fix: string, detail?: string): CheckResult => ({ le
 const fail = (title: string, fix: string, detail?: string): CheckResult => ({ level: "fail", title, fix, detail });
 const info = (title: string, fix?: string): CheckResult => ({ level: "info", title, fix });
 
-const PKG = "@addisverify/autokit";
+const PKG = "@attuye/autokit";
 
 type PackageJson = { name?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
 
@@ -57,7 +57,7 @@ export function checkInstall(cwd: string, pkg?: PackageJson): CheckResult[] {
   if (pkg?.name === PKG)
     return [info("Running inside the AutoKit repo itself", "Run doctor from a test project to check its setup")];
 
-  const dir = join(cwd, "node_modules", "@addisverify", "autokit");
+  const dir = join(cwd, "node_modules", "@attuye", "autokit");
   if (!existsSync(dir)) return [fail("AutoKit is not installed in this project", "npm i -D path\\to\\autokit")];
 
   const results: CheckResult[] = [];
@@ -123,7 +123,7 @@ export function checkPlaywrightConfig(cwd: string): CheckResult[] {
       ? ok("AutoKit reporter is configured")
       : warn(
           "AutoKit reporter is not in playwright.config",
-          'Add ["@addisverify/autokit/reporter"] to reporter (needed for flaky, slow and heal)',
+          'Add ["@attuye/autokit/reporter"] to reporter (needed for flaky, slow and heal)',
         ),
   );
 

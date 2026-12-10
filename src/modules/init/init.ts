@@ -61,7 +61,7 @@ export async function runInit(opts: InitOptions): Promise<void> {
     // 3. playwright.config: reporter + retries
     const pwConfig = CONFIG_NAMES.map((n) => join(opts.cwd, n)).find(existsSync);
     if (!pwConfig) {
-      console.log('⚠ No playwright.config found: later, add ["@addisverify/autokit/reporter"] to its reporter');
+      console.log('⚠ No playwright.config found: later, add ["@attuye/autokit/reporter"] to its reporter');
     } else if (await confirm(`Add the AutoKit reporter and retries to ${basename(pwConfig)}?`, true)) {
       const original = readFileSync(pwConfig, "utf8");
       const rep = addReporter(original);
@@ -70,7 +70,7 @@ export async function runInit(opts: InitOptions): Promise<void> {
 
       if (rep.status === "added") console.log("✔ added the AutoKit reporter");
       else if (rep.status === "already") console.log("• the AutoKit reporter is already configured");
-      else console.log('⚠ could not edit the reporter automatically: add ["@addisverify/autokit/reporter"] to it');
+      else console.log('⚠ could not edit the reporter automatically: add ["@attuye/autokit/reporter"] to it');
 
       if (ret.status === "added") console.log("✔ added retries: 1");
       else if (ret.status === "present")

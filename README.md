@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/attuye/autokit/actions/workflows/ci.yml/badge.svg)](https://github.com/attuye/autokit/actions/workflows/ci.yml)
 
-**An automation assistant for Playwright test suites** · by AddisVerify
+**An automation assistant for Playwright test suites** · by Attuye
 
 AutoKit generates page objects, API tests and k6 performance scripts, analyzes your test history, heals locators broken by UI changes, and puts UI, API and performance results in one HTML report.
 
@@ -364,7 +364,7 @@ It exits with k6's exit code, so a crossed threshold still fails CI. Plain `k6 r
 **1. Add the reporter** to `playwright.config.ts` (`autokit init` does this for you):
 
 ```ts
-reporter: [["list"], ["@addisverify/autokit/reporter"]],
+reporter: [["list"], ["@attuye/autokit/reporter"]],
 retries: 1,
 ```
 
@@ -605,4 +605,4 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 
 ---
 
-Built by [AddisVerify](https://github.com/attuye) · Addis Ababa, Ethiopia
+Built by [Attu](https://github.com/attuye) · Addis Ababa, Ethiopia

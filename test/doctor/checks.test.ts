@@ -16,10 +16,7 @@ afterEach(() => rmSync(DIR, { recursive: true, force: true }));
 
 describe("checkPlaywrightConfig", () => {
   it("finds the reporter and numeric retries", () => {
-    write(
-      "playwright.config.ts",
-      `export default { retries: 1, reporter: [["list"], ["@addisverify/autokit/reporter"]] };`,
-    );
+    write("playwright.config.ts", `export default { retries: 1, reporter: [["list"], ["@attuye/autokit/reporter"]] };`);
     expect(checkPlaywrightConfig(DIR).map((r) => r.level)).toEqual(["ok", "ok"]);
   });
 
@@ -31,7 +28,7 @@ describe("checkPlaywrightConfig", () => {
   it("treats a retries expression as info", () => {
     write(
       "playwright.config.ts",
-      `export default { retries: process.env.CI ? 2 : 0, reporter: [["@addisverify/autokit/reporter"]] };`,
+      `export default { retries: process.env.CI ? 2 : 0, reporter: [["@attuye/autokit/reporter"]] };`,
     );
     expect(checkPlaywrightConfig(DIR)[1].level).toBe("info");
   });

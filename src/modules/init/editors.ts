@@ -1,4 +1,4 @@
-const REPORTER = '["@addisverify/autokit/reporter"]';
+const REPORTER = '["@attuye/autokit/reporter"]';
 const ANCHOR = /defineConfig\(\s*\{/;
 
 export type EditStatus = "already" | "added" | "manual";

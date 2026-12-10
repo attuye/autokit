@@ -5,3 +5,4 @@ test/.tmp
 test/fixtures
 .autokit
 package-lock.json
+docs/demo

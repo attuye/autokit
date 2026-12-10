@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>autokit-demo · AutoKit report</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e3e8ef;--code:#f1f5f9;--hover:#f8fafc;
+--pass:#16a34a;--fail:#dc2626;--flaky:#d97706;--skip:#94a3b8;--info:#2563eb;--accent:#0b6e4f;
+--shadow:0 1px 2px rgba(15,23,42,.05),0 2px 8px rgba(15,23,42,.06);--radius:14px}
+[data-theme=dark]{--bg:#0b1220;--card:#111a2e;--ink:#e2e8f0;--muted:#94a3b8;--line:#1f2a44;--code:#0d1526;--hover:#16213a;--shadow:none;}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1220;--card:#111a2e;--ink:#e2e8f0;--muted:#94a3b8;--line:#1f2a44;--code:#0d1526;--hover:#16213a;--shadow:none;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 48px}
+h1{font-size:26px;margin:2px 0 4px;letter-spacing:-.01em}
+h2{font-size:16px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+.eyebrow{text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700;color:var(--accent)}
+.muted{color:var(--muted)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:24px}
+.top-right{display:flex;gap:10px;align-items:center}
+.badge{padding:6px 12px;border-radius:999px;font-weight:600;font-size:13px;white-space:nowrap}
+.badge.pass{background:color-mix(in srgb,var(--pass) 14%,transparent);color:var(--pass)}
+.badge.fail{background:color-mix(in srgb,var(--fail) 14%,transparent);color:var(--fail)}
+.badge.flaky{background:color-mix(in srgb,var(--flaky) 16%,transparent);color:var(--flaky)}
+.icon-btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+.kpis{display:grid;grid-template-columns:200px repeat(auto-fit,minmax(120px,1fr));gap:14px;margin-bottom:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+.kpi .v{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.kpi .l{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.kpi.ring{display:flex;align-items:center;gap:14px}
+.v.pass{color:var(--pass)}.v.fail{color:var(--fail)}.v.flaky{color:var(--flaky)}.v.skip{color:var(--skip)}
+.donut{width:84px;height:84px}
+.d-track{fill:none;stroke:var(--line);stroke-width:9}
+.d-value{fill:none;stroke-width:9;stroke-linecap:round}
+.d-value.good{stroke:var(--pass)}.d-value.warn{stroke:var(--flaky)}.d-value.bad{stroke:var(--fail)}
+.donut text{fill:var(--ink);font-weight:700;font-size:17px}
+.history{width:100%;height:96px;display:block}
+.s-pass{fill:var(--pass)}.s-fail{fill:var(--fail)}.s-flaky{fill:var(--flaky)}.s-skip{fill:var(--skip)}
+.legend{display:flex;gap:16px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+.finding{border:1px solid var(--line);border-left:4px solid var(--info);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.finding.high{border-left-color:var(--fail)}.finding.medium{border-left-color:var(--flaky)}
+.finding .t{font-weight:700;margin-bottom:2px}
+.finding .a{margin-top:6px;color:var(--accent);font-weight:600}
+.group{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.group-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--code);color:var(--muted)}
+.tag.fail{background:color-mix(in srgb,var(--fail) 12%,transparent);color:var(--fail)}
+pre,code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:12px}
+pre{background:var(--code);border-radius:8px;padding:10px 12px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+ul.plain{margin:6px 0 0;padding-left:18px}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) 160px 70px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.bar-row:last-child{border-bottom:0}
+.bar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-name small{display:block;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:99px;background:var(--info)}
+.bar.flaky span{background:var(--flaky)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.chip.active{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.search{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;min-width:240px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0;background:var(--card)}
+th.sortable{cursor:pointer;user-select:none}
+tbody tr:hover{background:var(--hover)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}
+.pill.pass{color:var(--pass);background:color-mix(in srgb,var(--pass) 12%,transparent)}
+.pill.fail{color:var(--fail);background:color-mix(in srgb,var(--fail) 12%,transparent)}
+.pill.flaky{color:var(--flaky);background:color-mix(in srgb,var(--flaky) 14%,transparent)}
+.pill.skip{color:var(--muted);background:var(--code)}
+td.file{color:var(--muted);font-size:12px}
+details summary{cursor:pointer;color:var(--muted)}
+.empty{color:var(--muted);padding:6px 0}
+footer{margin-top:32px;text-align:center;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.tab{display:flex;gap:8px;align-items:center;padding:10px 16px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--ink);border-bottom-color:var(--accent)}
+.tab-n{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--fail) 14%,transparent);color:var(--fail)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+.panel-head h2{font-size:18px;margin:0 0 2px}
+.area-card{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:20px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.area-card:hover{border-color:var(--accent);transform:translateY(-1px)}
+.area-card .l{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.area-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.area-body{display:flex;gap:16px;align-items:center}
+.area-go{margin-top:14px;color:var(--accent);font-weight:600}
+.grid-areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.perf-row{display:flex;gap:8px;align-items:center;padding:3px 0}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:4px 0 8px}
+.mini{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.mini .l{color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.mini .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+h3{font-size:12px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+ul.thr{list-style:none;margin:0;padding:0}
+ul.thr li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}
+ul.thr li:last-child{border-bottom:0}
+.budget{stroke:var(--fail);stroke-width:1.5;stroke-dasharray:4 3}
+@media print{.icon-btn,.toolbar,.tabs{display:none}.panel[hidden]{display:block}body{background:#fff}.card,.kpi,.area-card{box-shadow:none}details{display:block}details>*{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">AutoKit report</div>
+      <h1>autokit-demo</h1>
+      <div class="muted">Generated 12/11/2026, 12:16:12 AM</div>
+    </div>
+    <div class="top-right">
+      <span class="badge fail">Failed</span>
+      <button id="theme" class="icon-btn" title="Switch light / dark" aria-label="Switch light or dark theme">◐</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+        <a class="tab" href="#overview" data-tab="overview" role="tab">Overview</a><a class="tab" href="#ui" data-tab="ui" role="tab">UI</a><a class="tab" href="#api" data-tab="api" role="tab">API<span class="tab-n">12</span></a><a class="tab" href="#perf" data-tab="perf" role="tab">Performance<span class="tab-n">2</span></a>
+  </nav>
+
+  <div class="panel" data-panel="overview">
+  <div class="grid-areas"><a class="area-card" href="#ui">
+    <div class="area-top"><div class="l">UI tests</div><span class="badge pass">Passed</span></div>
+    <div class="area-body"><svg class="donut" viewBox="0 0 84 84" role="img" aria-label="Pass rate 100%">
+<circle cx="42" cy="42" r="34" class="d-track"/>
+<circle cx="42" cy="42" r="34" class="d-value good" stroke-dasharray="213.6 213.6" transform="rotate(-90 42 42)"/>
+<text x="42" y="48" text-anchor="middle">100%</text></svg><div>
+      <div><strong>7</strong> tests · 7 passed · 0 failed · 0 flaky</div>
+      <div class="muted">Latest run 12/11/2026, 12:14:12 AM · 31.2s</div>
+      <div class="muted">1 flaky, 0 consistently failing in history</div>
+    </div></div>
+    <div class="area-go">Open UI details →</div>
+  </a><a class="area-card" href="#api">
+    <div class="area-top"><div class="l">API tests</div><span class="badge fail">Failed</span></div>
+    <div class="area-body"><svg class="donut" viewBox="0 0 84 84" role="img" aria-label="Pass rate 69%">
+<circle cx="42" cy="42" r="34" class="d-track"/>
+<circle cx="42" cy="42" r="34" class="d-value bad" stroke-dasharray="147.9 213.6" transform="rotate(-90 42 42)"/>
+<text x="42" y="48" text-anchor="middle">69%</text></svg><div>
+      <div><strong>39</strong> tests · 27 passed · 12 failed · 0 flaky</div>
+      <div class="muted">Latest run 12/11/2026, 12:14:12 AM · 4.2s</div>
+      <div class="muted">1 flaky, 12 consistently failing in history</div>
+    </div></div>
+    <div class="area-go">Open API details →</div>
+  </a><a class="area-card" href="#perf">
+    <div class="area-top"><div class="l">Performance</div><span class="badge fail">Thresholds failed</span></div>
+    <div class="perf-row"><span class="pill fail">✗</span>pet<span class="muted">smoke · p95 13ms</span></div><div class="perf-row"><span class="pill fail">✗</span>all<span class="muted">smoke · p95 9.9ms</span></div>
+    <div class="muted" style="margin-top:6px">Latest run 12/11/2026, 12:15:50 AM</div>
+    <div class="area-go">Open performance details →</div>
+  </a></div>
+  <section class="card"><h2>Needs attention</h2><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>pet › getPetById returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: Pet not found</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>store › getOrderById returns 200</strong><span class="muted">tests/api/petstore/tests/store.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: Order not found</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>pet › updatePetWithForm returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 400 (expected 200): Error: No Name provided. Try again?</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>pet › findPetsByTags returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 400 (expected 200): Error: No tags provided. Try again?</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>pet › uploadFile returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: Pet not found</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>pet › updatePet rejects body without required &quot;name&quot;</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 200 (expected 400): Error: {&quot;id&quot;:10,&quot;category&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Dogs&quot;},&quot;photoUrls&quot;:[&quot;sample-photoUrls&quot;],&quot;tags&quot;:[{&quot;id&quot;:1,&quot;name&quot;:&quot;sample-name&quot;}],&quot;status&quot;:&quot;available&quot;}</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>store › deleteOrder returns 404 for unknown resource</strong><span class="muted">tests/api/petstore/tests/store.spec.ts</span></div><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>user › createUsersWithListInput returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>Error: expect(received).toEqual(expected) // deep equality</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>user › loginUser returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>Error: expect(received).toEqual(expected) // deep equality</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>user › getUserByName returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: User not found</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>user › updateUser returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: User not found</pre></div><div class="group"><div class="group-head"><span class="tag">API</span> <span class="tag fail">failing</span><strong>user › deleteUser returns 404 for unknown resource</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre></div><div class="finding high"><div class="t"><span class="tag">Performance</span> pet (smoke): thresholds failed</div><div class="muted">checks rate&gt;0.99 (actual 75.0%), http_req_failed rate&lt;0.01 (actual 50.0%), http_req_failed rate&lt;0.10 (actual 50.0%)</div><pre>GET /api/v3/pet/findByTags → HTTP 400 (expected 200) application/xml: No tags provided. Try again?</pre></div><div class="finding high"><div class="t"><span class="tag">Performance</span> all (smoke): thresholds failed</div><div class="muted">checks rate&gt;0.99 (actual 77.8%), http_req_failed rate&lt;0.01 (actual 20.0%), http_req_failed rate&lt;0.10 (actual 20.0%)</div><pre>GET /api/v3/pet/findByTags → HTTP 400 (expected 200) application/xml: No tags provided. Try again?</pre></div></section></div>
+  <div class="panel" data-panel="ui">
+  <div class="panel-head">
+    <div><h2>UI tests</h2><div class="muted">Latest UI run 12/11/2026, 12:14:12 AM</div></div>
+    <span class="badge pass">Passed</span>
+  </div>
+
+  <section class="kpis">
+    <div class="kpi ring"><svg class="donut" viewBox="0 0 84 84" role="img" aria-label="Pass rate 100%">
+<circle cx="42" cy="42" r="34" class="d-track"/>
+<circle cx="42" cy="42" r="34" class="d-value good" stroke-dasharray="213.6 213.6" transform="rotate(-90 42 42)"/>
+<text x="42" y="48" text-anchor="middle">100%</text></svg><div><div class="l">Pass rate</div><div class="muted">7 of 7 that ran</div></div></div>
+    <div class="kpi"><div class="l">Tests</div><div class="v">7</div></div>
+    <div class="kpi"><div class="l">Passed</div><div class="v pass">7</div></div>
+    <div class="kpi"><div class="l">Failed</div><div class="v fail">0</div></div>
+    <div class="kpi"><div class="l">Flaky</div><div class="v flaky">0</div></div>
+    <div class="kpi"><div class="l">Skipped</div><div class="v skip">0</div></div>
+    <div class="kpi"><div class="l">Test time</div><div class="v">31.2s</div></div>
+  </section>
+
+  <section class="card"><h2>Last 6 UI runs</h2><svg class="history" viewBox="0 0 335 64" preserveAspectRatio="none" role="img" aria-label="Results of the last 6 runs"><g><title>12/10/2026, 11:37:20 PM · 6 passed, 0 flaky, 0 failed, 0 skipped</title><rect x="0" y="9.1" width="12" height="54.9" class="s-pass"/></g><g><title>12/10/2026, 11:39:05 PM · 5 passed, 0 flaky, 1 failed, 0 skipped</title><rect x="17" y="18.3" width="12" height="45.7" class="s-pass"/><rect x="17" y="9.1" width="12" height="9.1" class="s-fail"/></g><g><title>12/10/2026, 11:48:58 PM · 7 passed, 0 flaky, 0 failed, 0 skipped</title><rect x="34" y="0.0" width="12" height="64.0" class="s-pass"/></g><g><title>12/11/2026, 12:13:49 AM · 7 passed, 0 flaky, 0 failed, 0 skipped</title><rect x="51" y="0.0" width="12" height="64.0" class="s-pass"/></g><g><title>12/11/2026, 12:14:00 AM · 7 passed, 0 flaky, 0 failed, 0 skipped</title><rect x="68" y="0.0" width="12" height="64.0" class="s-pass"/></g><g><title>12/11/2026, 12:14:12 AM · 7 passed, 0 flaky, 0 failed, 0 skipped</title><rect x="85" y="0.0" width="12" height="64.0" class="s-pass"/></g></svg>
+    <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--flaky)"></i>flaky</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--skip)"></i>skipped</span></div></section>
+
+  <section class="card"><h2>Analysis</h2><div class="empty">No failures in this run.</div></section>
+
+  
+
+  <div class="grid2">
+    <section class="card"><h2>Flaky tests</h2><div class="bar-row"><div class="bar-name">InputsPage › shows its key elements<small>tests/ui/specs/inputsPage.spec.ts · 0 flaky, 2 flips in 6 runs</small></div><div class="bar flaky"><span style="width:33%"></span></div><div class="num">33%</div></div></section>
+    <section class="card"><h2>Consistently failing</h2><div class="empty">Nothing has failed in each of the last 3 runs.</div></section>
+  </div>
+
+  <section class="card"><h2>Slowest UI tests</h2><div class="bar-row"><div class="bar-name">SecureAreaPage › shows its key elements<small>tests/ui/specs/secureAreaPage.spec.ts</small></div><div class="bar"><span style="width:100%"></span></div><div class="num">6.0s</div></div><div class="bar-row"><div class="bar-name">LoginPage › shows its key elements<small>tests/ui/specs/loginPage.spec.ts</small></div><div class="bar"><span style="width:84%"></span></div><div class="num">5.0s</div></div><div class="bar-row"><div class="bar-name">LoginPage › login flow<small>tests/ui/specs/loginPage.spec.ts</small></div><div class="bar"><span style="width:80%"></span></div><div class="num">4.8s</div></div><div class="bar-row"><div class="bar-name">AddRemoveElementsPage › shows its key elements<small>tests/ui/specs/addRemoveElementsPage.spec.ts</small></div><div class="bar"><span style="width:78%"></span></div><div class="num">4.7s</div></div><div class="bar-row"><div class="bar-name">DropdownPage › shows its key elements<small>tests/ui/specs/dropdownPage.spec.ts</small></div><div class="bar"><span style="width:72%"></span></div><div class="num">4.3s</div></div><div class="bar-row"><div class="bar-name">InputsPage › shows its key elements<small>tests/ui/specs/inputsPage.spec.ts</small></div><div class="bar"><span style="width:71%"></span></div><div class="num">4.3s</div></div><div class="bar-row"><div class="bar-name">CheckboxesPage › loads<small>tests/ui/specs/checkboxesPage.spec.ts</small></div><div class="bar"><span style="width:59%"></span></div><div class="num">3.5s</div></div></section>
+
+  <section class="card">
+    <h2>All UI tests <span class="muted count"></span></h2>
+    <div class="toolbar">
+      <button class="chip active" data-filter="all">All <span class="muted">7</span></button><button class="chip" data-filter="fail">Failed <span class="muted">0</span></button><button class="chip" data-filter="flaky">Flaky <span class="muted">0</span></button><button class="chip" data-filter="pass">Passed <span class="muted">7</span></button><button class="chip" data-filter="skip">Skipped <span class="muted">0</span></button>
+      <input class="search" type="search" placeholder="Search tests, files, errors…" aria-label="Search UI tests">
+    </div>
+    <table class="tests">
+      <thead><tr><th>Status</th><th>Test</th><th>File</th><th class="sortable num sort-duration" title="Sort by duration">Duration ⇅</th><th class="num">Retries</th></tr></thead>
+      <tbody><tr data-status="pass" data-ms="4089" data-text="addremoveelementspage › shows its key elements tests/ui/specs/addremoveelementspage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>AddRemoveElementsPage › shows its key elements</td><td class="file">tests/ui/specs/addRemoveElementsPage.spec.ts<br>chromium</td><td class="num">4.1s</td><td class="num">0</td></tr><tr data-status="pass" data-ms="3518" data-text="checkboxespage › loads tests/ui/specs/checkboxespage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>CheckboxesPage › loads</td><td class="file">tests/ui/specs/checkboxesPage.spec.ts<br>chromium</td><td class="num">3.5s</td><td class="num">0</td></tr><tr data-status="pass" data-ms="3412" data-text="dropdownpage › shows its key elements tests/ui/specs/dropdownpage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>DropdownPage › shows its key elements</td><td class="file">tests/ui/specs/dropdownPage.spec.ts<br>chromium</td><td class="num">3.4s</td><td class="num">0</td></tr><tr data-status="pass" data-ms="4061" data-text="inputspage › shows its key elements tests/ui/specs/inputspage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>InputsPage › shows its key elements</td><td class="file">tests/ui/specs/inputsPage.spec.ts<br>chromium</td><td class="num">4.1s</td><td class="num">0</td></tr><tr data-status="pass" data-ms="5155" data-text="loginpage › login flow tests/ui/specs/loginpage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>LoginPage › login flow</td><td class="file">tests/ui/specs/loginPage.spec.ts<br>chromium</td><td class="num">5.2s</td><td class="num">0</td></tr><tr data-status="pass" data-ms="4723" data-text="loginpage › shows its key elements tests/ui/specs/loginpage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>LoginPage › shows its key elements</td><td class="file">tests/ui/specs/loginPage.spec.ts<br>chromium</td><td class="num">4.7s</td><td class="num">0</td></tr><tr data-status="pass" data-ms="6240" data-text="secureareapage › shows its key elements tests/ui/specs/secureareapage.spec.ts chromium "><td><span class="pill pass">Passed</span></td><td>SecureAreaPage › shows its key elements</td><td class="file">tests/ui/specs/secureAreaPage.spec.ts<br>chromium</td><td class="num">6.2s</td><td class="num">0</td></tr></tbody>
+    </table>
+  </section></div>
+  <div class="panel" data-panel="api">
+  <div class="panel-head">
+    <div><h2>API tests</h2><div class="muted">Latest API run 12/11/2026, 12:14:12 AM</div></div>
+    <span class="badge fail">Failed</span>
+  </div>
+
+  <section class="kpis">
+    <div class="kpi ring"><svg class="donut" viewBox="0 0 84 84" role="img" aria-label="Pass rate 69%">
+<circle cx="42" cy="42" r="34" class="d-track"/>
+<circle cx="42" cy="42" r="34" class="d-value bad" stroke-dasharray="147.9 213.6" transform="rotate(-90 42 42)"/>
+<text x="42" y="48" text-anchor="middle">69%</text></svg><div><div class="l">Pass rate</div><div class="muted">27 of 39 that ran</div></div></div>
+    <div class="kpi"><div class="l">Tests</div><div class="v">39</div></div>
+    <div class="kpi"><div class="l">Passed</div><div class="v pass">27</div></div>
+    <div class="kpi"><div class="l">Failed</div><div class="v fail">12</div></div>
+    <div class="kpi"><div class="l">Flaky</div><div class="v flaky">0</div></div>
+    <div class="kpi"><div class="l">Skipped</div><div class="v skip">0</div></div>
+    <div class="kpi"><div class="l">Test time</div><div class="v">4.2s</div></div>
+  </section>
+
+  <section class="card"><h2>Last 4 API runs</h2><svg class="history" viewBox="0 0 335 64" preserveAspectRatio="none" role="img" aria-label="Results of the last 4 runs"><g><title>12/10/2026, 11:54:52 PM · 29 passed, 0 flaky, 10 failed, 0 skipped</title><rect x="0" y="16.4" width="12" height="47.6" class="s-pass"/><rect x="0" y="0.0" width="12" height="16.4" class="s-fail"/></g><g><title>12/11/2026, 12:13:49 AM · 26 passed, 0 flaky, 13 failed, 0 skipped</title><rect x="17" y="21.3" width="12" height="42.7" class="s-pass"/><rect x="17" y="0.0" width="12" height="21.3" class="s-fail"/></g><g><title>12/11/2026, 12:14:00 AM · 27 passed, 0 flaky, 12 failed, 0 skipped</title><rect x="34" y="19.7" width="12" height="44.3" class="s-pass"/><rect x="34" y="0.0" width="12" height="19.7" class="s-fail"/></g><g><title>12/11/2026, 12:14:12 AM · 27 passed, 0 flaky, 12 failed, 0 skipped</title><rect x="51" y="19.7" width="12" height="44.3" class="s-pass"/><rect x="51" y="0.0" width="12" height="19.7" class="s-fail"/></g></svg>
+    <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--flaky)"></i>flaky</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--skip)"></i>skipped</span></div></section>
+
+  <section class="card"><h2>Analysis</h2><div class="empty">No pattern found: look at the failures below individually.</div></section>
+
+  <section class="card"><h2>Failures by cause</h2><div class="group"><div class="group-head"><span class="tag fail">5 tests</span><strong>unexpected HTTP status</strong></div><pre>HTTP 404 (expected 200): Error: Pet not found</pre><ul class="plain"><li>pet › getPetById returns 200 <span class="muted">· tests/api/petstore/tests/pet.spec.ts</span></li><li>store › getOrderById returns 200 <span class="muted">· tests/api/petstore/tests/store.spec.ts</span></li><li>pet › uploadFile returns 200 <span class="muted">· tests/api/petstore/tests/pet.spec.ts</span></li><li>user › getUserByName returns 200 <span class="muted">· tests/api/petstore/tests/user.spec.ts</span></li><li>user › updateUser returns 200 <span class="muted">· tests/api/petstore/tests/user.spec.ts</span></li></ul></div><div class="group"><div class="group-head"><span class="tag fail">2 tests</span><strong>unexpected HTTP status</strong></div><pre>HTTP 400 (expected 200): Error: No tags provided. Try again?</pre><ul class="plain"><li>pet › findPetsByTags returns 200 <span class="muted">· tests/api/petstore/tests/pet.spec.ts</span></li><li>pet › updatePetWithForm returns 200 <span class="muted">· tests/api/petstore/tests/pet.spec.ts</span></li></ul></div><div class="group"><div class="group-head"><span class="tag fail">2 tests</span><strong>unexpected HTTP status</strong></div><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre><ul class="plain"><li>store › deleteOrder returns 404 for unknown resource <span class="muted">· tests/api/petstore/tests/store.spec.ts</span></li><li>user › deleteUser returns 404 for unknown resource <span class="muted">· tests/api/petstore/tests/user.spec.ts</span></li></ul></div><div class="group"><div class="group-head"><span class="tag fail">2 tests</span><strong>assertion failed</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>Error: expect(received).toEqual(expected) // deep equality</pre><ul class="plain"><li>user › createUsersWithListInput returns 200 <span class="muted">· tests/api/petstore/tests/user.spec.ts</span></li><li>user › loginUser returns 200 <span class="muted">· tests/api/petstore/tests/user.spec.ts</span></li></ul></div><div class="group"><div class="group-head"><span class="tag fail">1 test</span><strong>unexpected HTTP status</strong></div><pre>HTTP 200 (expected 400): Error: {&quot;id&quot;:10,&quot;category&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Dogs&quot;},&quot;photoUrls&quot;:[&quot;sample-photoUrls&quot;],&quot;tags&quot;:[{&quot;id&quot;:1,&quot;name&quot;:&quot;sample-name&quot;}],&quot;status&quot;:&quot;available&quot;}</pre><ul class="plain"><li>pet › updatePet rejects body without required &quot;name&quot; <span class="muted">· tests/api/petstore/tests/pet.spec.ts</span></li></ul></div></section>
+
+  <div class="grid2">
+    <section class="card"><h2>Flaky tests</h2><div class="bar-row"><div class="bar-name">pet › findPetsByStatus returns 200<small>tests/api/petstore/tests/pet.spec.ts · 0 flaky, 2 flips in 4 runs</small></div><div class="bar flaky"><span style="width:50%"></span></div><div class="num">50%</div></div></section>
+    <section class="card"><h2>Consistently failing</h2><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>pet › getPetById returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: Pet not found</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>store › getOrderById returns 200</strong><span class="muted">tests/api/petstore/tests/store.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: Order not found</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>pet › updatePetWithForm returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 400 (expected 200): Error: No Name provided. Try again?</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>pet › findPetsByTags returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 400 (expected 200): Error: No tags provided. Try again?</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>pet › uploadFile returns 200</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: Pet not found</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>pet › updatePet rejects body without required &quot;name&quot;</strong><span class="muted">tests/api/petstore/tests/pet.spec.ts</span></div><pre>HTTP 200 (expected 400): Error: {&quot;id&quot;:10,&quot;category&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Dogs&quot;},&quot;photoUrls&quot;:[&quot;sample-photoUrls&quot;],&quot;tags&quot;:[{&quot;id&quot;:1,&quot;name&quot;:&quot;sample-name&quot;}],&quot;status&quot;:&quot;available&quot;}</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>store › deleteOrder returns 404 for unknown resource</strong><span class="muted">tests/api/petstore/tests/store.spec.ts</span></div><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>user › createUsersWithListInput returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>Error: expect(received).toEqual(expected) // deep equality</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>user › loginUser returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>Error: expect(received).toEqual(expected) // deep equality</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>user › getUserByName returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: User not found</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>user › updateUser returns 200</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>HTTP 404 (expected 200): Error: User not found</pre></div><div class="group"><div class="group-head"><span class="tag fail">failing</span><strong>user › deleteUser returns 404 for unknown resource</strong><span class="muted">tests/api/petstore/tests/user.spec.ts</span></div><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre></div></section>
+  </div>
+
+  <section class="card"><h2>Slowest API tests</h2><div class="bar-row"><div class="bar-name">pet › getPetById returns 200<small>tests/api/petstore/tests/pet.spec.ts</small></div><div class="bar"><span style="width:100%"></span></div><div class="num">435ms</div></div><div class="bar-row"><div class="bar-name">pet › updatePet rejects body without required &quot;name&quot;<small>tests/api/petstore/tests/pet.spec.ts · <span style="color:var(--flaky)">never passed</span></small></div><div class="bar"><span style="width:87%"></span></div><div class="num">377ms</div></div><div class="bar-row"><div class="bar-name">order lifecycle › create: placeOrder<small>tests/api/petstore/tests/order.lifecycle.spec.ts</small></div><div class="bar"><span style="width:79%"></span></div><div class="num">343ms</div></div><div class="bar-row"><div class="bar-name">pet › updatePet returns 200<small>tests/api/petstore/tests/pet.spec.ts</small></div><div class="bar"><span style="width:78%"></span></div><div class="num">340ms</div></div><div class="bar-row"><div class="bar-name">pet › addPet returns 200<small>tests/api/petstore/tests/pet.spec.ts</small></div><div class="bar"><span style="width:75%"></span></div><div class="num">328ms</div></div><div class="bar-row"><div class="bar-name">user › createUsersWithListInput returns 200<small>tests/api/petstore/tests/user.spec.ts · <span style="color:var(--flaky)">never passed</span></small></div><div class="bar"><span style="width:49%"></span></div><div class="num">215ms</div></div><div class="bar-row"><div class="bar-name">user › loginUser returns 200<small>tests/api/petstore/tests/user.spec.ts · <span style="color:var(--flaky)">never passed</span></small></div><div class="bar"><span style="width:46%"></span></div><div class="num">199ms</div></div><div class="bar-row"><div class="bar-name">pet lifecycle › create: addPet<small>tests/api/petstore/tests/pet.lifecycle.spec.ts</small></div><div class="bar"><span style="width:44%"></span></div><div class="num">191ms</div></div><div class="bar-row"><div class="bar-name">pet › updatePetWithForm returns 200<small>tests/api/petstore/tests/pet.spec.ts · <span style="color:var(--flaky)">never passed</span></small></div><div class="bar"><span style="width:43%"></span></div><div class="num">189ms</div></div><div class="bar-row"><div class="bar-name">pet › uploadFile returns 200<small>tests/api/petstore/tests/pet.spec.ts · <span style="color:var(--flaky)">never passed</span></small></div><div class="bar"><span style="width:42%"></span></div><div class="num">182ms</div></div></section>
+
+  <section class="card">
+    <h2>All API tests <span class="muted count"></span></h2>
+    <div class="toolbar">
+      <button class="chip active" data-filter="all">All <span class="muted">39</span></button><button class="chip" data-filter="fail">Failed <span class="muted">12</span></button><button class="chip" data-filter="flaky">Flaky <span class="muted">0</span></button><button class="chip" data-filter="pass">Passed <span class="muted">27</span></button><button class="chip" data-filter="skip">Skipped <span class="muted">0</span></button>
+      <input class="search" type="search" placeholder="Search tests, files, errors…" aria-label="Search API tests">
+    </div>
+    <table class="tests">
+      <thead><tr><th>Status</th><th>Test</th><th>File</th><th class="sortable num sort-duration" title="Sort by duration">Duration ⇅</th><th class="num">Retries</th></tr></thead>
+      <tbody><tr data-status="fail" data-ms="138" data-text="pet › findpetsbytags returns 200 tests/api/petstore/tests/pet.spec.ts api http 400 (expected 200): error: no tags provided. try again?"><td><span class="pill fail">Failed</span></td><td>pet › findPetsByTags returns 200<details><summary>HTTP 400 (expected 200): Error: No tags provided. Try again?</summary><pre>HTTP 400 (expected 200): Error: No tags provided. Try again?</pre></details></td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">138ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="159" data-text="pet › getpetbyid returns 200 tests/api/petstore/tests/pet.spec.ts api http 404 (expected 200): error: pet not found"><td><span class="pill fail">Failed</span></td><td>pet › getPetById returns 200<details><summary>HTTP 404 (expected 200): Error: Pet not found</summary><pre>HTTP 404 (expected 200): Error: Pet not found</pre></details></td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">159ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="136" data-text="pet › updatepet rejects body without required &quot;name&quot; tests/api/petstore/tests/pet.spec.ts api http 200 (expected 400): error: {&quot;id&quot;:10,&quot;category&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;dogs&quot;},&quot;photourls&quot;:[&quot;sample-photourls&quot;],&quot;tags&quot;:[{&quot;id&quot;:1,&quot;name&quot;:&quot;sample-name&quot;}],&quot;status&quot;:&quot;available&quot;}"><td><span class="pill fail">Failed</span></td><td>pet › updatePet rejects body without required &quot;name&quot;<details><summary>HTTP 200 (expected 400): Error: {&quot;id&quot;:10,&quot;category&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Dogs&quot;},&quot;photoUrls&quot;:[&quot;s…</summary><pre>HTTP 200 (expected 400): Error: {&quot;id&quot;:10,&quot;category&quot;:{&quot;id&quot;:1,&quot;name&quot;:&quot;Dogs&quot;},&quot;photoUrls&quot;:[&quot;sample-photoUrls&quot;],&quot;tags&quot;:[{&quot;id&quot;:1,&quot;name&quot;:&quot;sample-name&quot;}],&quot;status&quot;:&quot;available&quot;}</pre></details></td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">136ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="154" data-text="pet › updatepetwithform returns 200 tests/api/petstore/tests/pet.spec.ts api http 400 (expected 200): error: no name provided. try again?"><td><span class="pill fail">Failed</span></td><td>pet › updatePetWithForm returns 200<details><summary>HTTP 400 (expected 200): Error: No Name provided. Try again?</summary><pre>HTTP 400 (expected 200): Error: No Name provided. Try again?</pre></details></td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">154ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="174" data-text="pet › uploadfile returns 200 tests/api/petstore/tests/pet.spec.ts api http 404 (expected 200): error: pet not found"><td><span class="pill fail">Failed</span></td><td>pet › uploadFile returns 200<details><summary>HTTP 404 (expected 200): Error: Pet not found</summary><pre>HTTP 404 (expected 200): Error: Pet not found</pre></details></td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">174ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="116" data-text="store › deleteorder returns 404 for unknown resource tests/api/petstore/tests/store.spec.ts api http 200 (expected 404): error: expect(received).tobe(expected) // object.is equality"><td><span class="pill fail">Failed</span></td><td>store › deleteOrder returns 404 for unknown resource<details><summary>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</summary><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre></details></td><td class="file">tests/api/petstore/tests/store.spec.ts<br>api</td><td class="num">116ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="119" data-text="store › getorderbyid returns 200 tests/api/petstore/tests/store.spec.ts api http 404 (expected 200): error: order not found"><td><span class="pill fail">Failed</span></td><td>store › getOrderById returns 200<details><summary>HTTP 404 (expected 200): Error: Order not found</summary><pre>HTTP 404 (expected 200): Error: Order not found</pre></details></td><td class="file">tests/api/petstore/tests/store.spec.ts<br>api</td><td class="num">119ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="173" data-text="user › createuserswithlistinput returns 200 tests/api/petstore/tests/user.spec.ts api error: expect(received).toequal(expected) // deep equality"><td><span class="pill fail">Failed</span></td><td>user › createUsersWithListInput returns 200<details><summary>Error: expect(received).toEqual(expected) // deep equality</summary><pre>Error: expect(received).toEqual(expected) // deep equality</pre></details></td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">173ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="115" data-text="user › deleteuser returns 404 for unknown resource tests/api/petstore/tests/user.spec.ts api http 200 (expected 404): error: expect(received).tobe(expected) // object.is equality"><td><span class="pill fail">Failed</span></td><td>user › deleteUser returns 404 for unknown resource<details><summary>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</summary><pre>HTTP 200 (expected 404): Error: expect(received).toBe(expected) // Object.is equality</pre></details></td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">115ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="149" data-text="user › getuserbyname returns 200 tests/api/petstore/tests/user.spec.ts api http 404 (expected 200): error: user not found"><td><span class="pill fail">Failed</span></td><td>user › getUserByName returns 200<details><summary>HTTP 404 (expected 200): Error: User not found</summary><pre>HTTP 404 (expected 200): Error: User not found</pre></details></td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">149ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="199" data-text="user › loginuser returns 200 tests/api/petstore/tests/user.spec.ts api error: expect(received).toequal(expected) // deep equality"><td><span class="pill fail">Failed</span></td><td>user › loginUser returns 200<details><summary>Error: expect(received).toEqual(expected) // deep equality</summary><pre>Error: expect(received).toEqual(expected) // deep equality</pre></details></td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">199ms</td><td class="num">1</td></tr><tr data-status="fail" data-ms="185" data-text="user › updateuser returns 200 tests/api/petstore/tests/user.spec.ts api http 404 (expected 200): error: user not found"><td><span class="pill fail">Failed</span></td><td>user › updateUser returns 200<details><summary>HTTP 404 (expected 200): Error: User not found</summary><pre>HTTP 404 (expected 200): Error: User not found</pre></details></td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">185ms</td><td class="num">1</td></tr><tr data-status="pass" data-ms="177" data-text="order lifecycle › create: placeorder tests/api/petstore/tests/order.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>order lifecycle › create: placeOrder</td><td class="file">tests/api/petstore/tests/order.lifecycle.spec.ts<br>api</td><td class="num">177ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="45" data-text="order lifecycle › delete: deleteorder tests/api/petstore/tests/order.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>order lifecycle › delete: deleteOrder</td><td class="file">tests/api/petstore/tests/order.lifecycle.spec.ts<br>api</td><td class="num">45ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="30" data-text="order lifecycle › read after delete returns 404: getorderbyid tests/api/petstore/tests/order.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>order lifecycle › read after delete returns 404: getOrderById</td><td class="file">tests/api/petstore/tests/order.lifecycle.spec.ts<br>api</td><td class="num">30ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="105" data-text="order lifecycle › read: getorderbyid tests/api/petstore/tests/order.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>order lifecycle › read: getOrderById</td><td class="file">tests/api/petstore/tests/order.lifecycle.spec.ts<br>api</td><td class="num">105ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="246" data-text="pet › addpet returns 200 tests/api/petstore/tests/pet.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet › addPet returns 200</td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">246ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="62" data-text="pet › deletepet returns 200 tests/api/petstore/tests/pet.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet › deletePet returns 200</td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">62ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="36" data-text="pet › findpetsbystatus returns 200 tests/api/petstore/tests/pet.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet › findPetsByStatus returns 200</td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">36ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="27" data-text="pet › getpetbyid returns 404 for unknown resource tests/api/petstore/tests/pet.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet › getPetById returns 404 for unknown resource</td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">27ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="361" data-text="pet › updatepet returns 200 tests/api/petstore/tests/pet.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet › updatePet returns 200</td><td class="file">tests/api/petstore/tests/pet.spec.ts<br>api</td><td class="num">361ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="199" data-text="pet lifecycle › create: addpet tests/api/petstore/tests/pet.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet lifecycle › create: addPet</td><td class="file">tests/api/petstore/tests/pet.lifecycle.spec.ts<br>api</td><td class="num">199ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="31" data-text="pet lifecycle › delete: deletepet tests/api/petstore/tests/pet.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet lifecycle › delete: deletePet</td><td class="file">tests/api/petstore/tests/pet.lifecycle.spec.ts<br>api</td><td class="num">31ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="21" data-text="pet lifecycle › read after delete returns 404: getpetbyid tests/api/petstore/tests/pet.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet lifecycle › read after delete returns 404: getPetById</td><td class="file">tests/api/petstore/tests/pet.lifecycle.spec.ts<br>api</td><td class="num">21ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="142" data-text="pet lifecycle › read: getpetbyid tests/api/petstore/tests/pet.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet lifecycle › read: getPetById</td><td class="file">tests/api/petstore/tests/pet.lifecycle.spec.ts<br>api</td><td class="num">142ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="46" data-text="pet lifecycle › update: updatepet tests/api/petstore/tests/pet.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>pet lifecycle › update: updatePet</td><td class="file">tests/api/petstore/tests/pet.lifecycle.spec.ts<br>api</td><td class="num">46ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="18" data-text="store › deleteorder returns 200 tests/api/petstore/tests/store.spec.ts api "><td><span class="pill pass">Passed</span></td><td>store › deleteOrder returns 200</td><td class="file">tests/api/petstore/tests/store.spec.ts<br>api</td><td class="num">18ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="207" data-text="store › getinventory returns 200 tests/api/petstore/tests/store.spec.ts api "><td><span class="pill pass">Passed</span></td><td>store › getInventory returns 200</td><td class="file">tests/api/petstore/tests/store.spec.ts<br>api</td><td class="num">207ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="19" data-text="store › getorderbyid returns 404 for unknown resource tests/api/petstore/tests/store.spec.ts api "><td><span class="pill pass">Passed</span></td><td>store › getOrderById returns 404 for unknown resource</td><td class="file">tests/api/petstore/tests/store.spec.ts<br>api</td><td class="num">19ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="259" data-text="store › placeorder returns 200 tests/api/petstore/tests/store.spec.ts api "><td><span class="pill pass">Passed</span></td><td>store › placeOrder returns 200</td><td class="file">tests/api/petstore/tests/store.spec.ts<br>api</td><td class="num">259ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="17" data-text="user › createuser returns 200 tests/api/petstore/tests/user.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user › createUser returns 200</td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">17ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="66" data-text="user › deleteuser returns 200 tests/api/petstore/tests/user.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user › deleteUser returns 200</td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">66ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="52" data-text="user › getuserbyname returns 404 for unknown resource tests/api/petstore/tests/user.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user › getUserByName returns 404 for unknown resource</td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">52ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="61" data-text="user › logoutuser returns 200 tests/api/petstore/tests/user.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user › logoutUser returns 200</td><td class="file">tests/api/petstore/tests/user.spec.ts<br>api</td><td class="num">61ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="28" data-text="user lifecycle › create: createuser tests/api/petstore/tests/user.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user lifecycle › create: createUser</td><td class="file">tests/api/petstore/tests/user.lifecycle.spec.ts<br>api</td><td class="num">28ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="16" data-text="user lifecycle › delete: deleteuser tests/api/petstore/tests/user.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user lifecycle › delete: deleteUser</td><td class="file">tests/api/petstore/tests/user.lifecycle.spec.ts<br>api</td><td class="num">16ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="15" data-text="user lifecycle › read after delete returns 404: getuserbyname tests/api/petstore/tests/user.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user lifecycle › read after delete returns 404: getUserByName</td><td class="file">tests/api/petstore/tests/user.lifecycle.spec.ts<br>api</td><td class="num">15ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="23" data-text="user lifecycle › read: getuserbyname tests/api/petstore/tests/user.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user lifecycle › read: getUserByName</td><td class="file">tests/api/petstore/tests/user.lifecycle.spec.ts<br>api</td><td class="num">23ms</td><td class="num">0</td></tr><tr data-status="pass" data-ms="24" data-text="user lifecycle › update: updateuser tests/api/petstore/tests/user.lifecycle.spec.ts api "><td><span class="pill pass">Passed</span></td><td>user lifecycle › update: updateUser</td><td class="file">tests/api/petstore/tests/user.lifecycle.spec.ts<br>api</td><td class="num">24ms</td><td class="num">0</td></tr></tbody>
+    </table>
+  </section></div>
+  <div class="panel" data-panel="perf"><section class="card">
+  <div class="panel-head">
+    <div><h2>pet <span class="tag">smoke</span></h2>
+    <div class="muted">12/11/2026, 12:15:50 AM · up to 1 VUs · 30.55s</div></div>
+    <span class="badge fail">Thresholds failed</span>
+  </div>
+  <div class="minis">
+    <div class="mini"><div class="l">p95</div><div class="v ">13ms</div></div><div class="mini"><div class="l">Median</div><div class="v ">7.2ms</div></div><div class="mini"><div class="l">Average</div><div class="v ">7.6ms</div></div><div class="mini"><div class="l">Max</div><div class="v ">20ms</div></div>
+    <div class="mini"><div class="l">Requests</div><div class="v ">60</div></div><div class="mini"><div class="l">Req/s</div><div class="v ">2.0</div></div>
+    <div class="mini"><div class="l">Errors</div><div class="v fail">50.0%</div></div>
+    <div class="mini"><div class="l">Checks</div><div class="v fail">75.0%</div></div>
+  </div>
+  <h3>Failures by cause</h3><div class="group"><div class="group-head"><span class="tag fail">1 check</span><strong>unexpected HTTP status</strong></div><pre>GET /api/v3/pet/findByTags → HTTP 400 (expected 200) application/xml: No tags provided. Try again?</pre><ul class="plain"><li>findPetsByTags › findPetsByTags status 200 <span class="muted">· 30 of 30 failed</span></li></ul></div>
+  <h3>p95 over the last 7 runs</h3><svg class="history" viewBox="0 0 335 64" preserveAspectRatio="none" role="img" aria-label="p95 over the last 7 runs"><g><title>12/11/2026, 12:04:15 AM · p95 14ms</title><rect x="0" y="62.2" width="12" height="1.8" class="s-fail"/></g><g><title>12/11/2026, 12:05:20 AM · p95 14ms</title><rect x="17" y="62.2" width="12" height="1.8" class="s-fail"/></g><g><title>12/11/2026, 12:07:06 AM · p95 14ms</title><rect x="34" y="62.2" width="12" height="1.8" class="s-fail"/></g><g><title>12/11/2026, 12:08:11 AM · p95 12ms</title><rect x="51" y="62.4" width="12" height="1.6" class="s-fail"/></g><g><title>12/11/2026, 12:09:30 AM · p95 14ms</title><rect x="68" y="62.2" width="12" height="1.8" class="s-fail"/></g><g><title>12/11/2026, 12:10:36 AM · p95 12ms</title><rect x="85" y="62.4" width="12" height="1.6" class="s-fail"/></g><g><title>12/11/2026, 12:15:50 AM · p95 13ms</title><rect x="102" y="62.4" width="12" height="1.6" class="s-fail"/></g><line x1="0" x2="335" y1="0.0" y2="0.0" class="budget" vector-effect="non-scaling-stroke"><title>Budget: p95 under 500ms</title></line></svg>
+  <div class="grid2"><div><h3>Thresholds</h3><ul class="thr"><li><span class="pill pass">✓</span><code>http_req_duration</code>p(95)&lt;500<span class="muted">· actual 13ms</span></li><li><span class="pill fail">✗</span><code>checks</code>rate&gt;0.99<span class="muted">· actual 75.0%</span></li><li><span class="pill fail">✗</span><code>http_req_failed</code>rate&lt;0.01<span class="muted">· actual 50.0%</span></li><li><span class="pill fail">✗</span><code>http_req_failed</code>rate&lt;0.10<span class="muted">· actual 50.0%</span></li></ul></div><div><h3>Checks</h3><table><thead><tr><th>Check</th><th class="num">Passed</th><th class="num">Failed</th></tr></thead><tbody><tr><td>findPetsByStatus › findPetsByStatus status 200</td><td class="num">30</td><td class="num">0</td></tr><tr><td>findPetsByStatus › findPetsByStatus body shape</td><td class="num">30</td><td class="num">0</td></tr><tr><td>findPetsByTags › findPetsByTags status 200</td><td class="num">0</td><td class="num" style="color:var(--fail)">30</td></tr><tr><td>findPetsByTags › findPetsByTags body shape</td><td class="num">30</td><td class="num">0</td></tr></tbody></table></div></div>
+</section><section class="card">
+  <div class="panel-head">
+    <div><h2>all <span class="tag">smoke</span></h2>
+    <div class="muted">12/11/2026, 12:11:38 AM · up to 1 VUs · 30.00s</div></div>
+    <span class="badge fail">Thresholds failed</span>
+  </div>
+  <div class="minis">
+    <div class="mini"><div class="l">p95</div><div class="v ">9.9ms</div></div><div class="mini"><div class="l">Median</div><div class="v ">5.6ms</div></div><div class="mini"><div class="l">Average</div><div class="v ">5.9ms</div></div><div class="mini"><div class="l">Max</div><div class="v ">12ms</div></div>
+    <div class="mini"><div class="l">Requests</div><div class="v ">50</div></div><div class="mini"><div class="l">Req/s</div><div class="v ">1.7</div></div>
+    <div class="mini"><div class="l">Errors</div><div class="v fail">20.0%</div></div>
+    <div class="mini"><div class="l">Checks</div><div class="v fail">77.8%</div></div>
+  </div>
+  <h3>Failures by cause</h3><div class="group"><div class="group-head"><span class="tag fail">1 check</span><strong>unexpected HTTP status</strong></div><pre>GET /api/v3/pet/findByTags → HTTP 400 (expected 200) application/xml: No tags provided. Try again?</pre><ul class="plain"><li>findPetsByTags › findPetsByTags status 200 <span class="muted">· 10 of 10 failed</span></li></ul></div><div class="group"><div class="group-head"><span class="tag fail">1 check</span><strong>response does not match the spec</strong></div><pre>GET /api/v3/user/login → HTTP 200 application/json: response is not valid JSON · body: Logged in user session: 5011817741955810304</pre><ul class="plain"><li>loginUser › loginUser body shape <span class="muted">· 10 of 10 failed</span></li></ul></div>
+  <h3>p95 over the last 6 runs</h3><svg class="history" viewBox="0 0 335 64" preserveAspectRatio="none" role="img" aria-label="p95 over the last 6 runs"><g><title>12/11/2026, 12:04:47 AM · p95 14ms</title><rect x="0" y="62.2" width="12" height="1.8" class="s-fail"/></g><g><title>12/11/2026, 12:06:00 AM · p95 13ms</title><rect x="17" y="62.3" width="12" height="1.7" class="s-fail"/></g><g><title>12/11/2026, 12:07:38 AM · p95 13ms</title><rect x="34" y="62.3" width="12" height="1.7" class="s-fail"/></g><g><title>12/11/2026, 12:08:51 AM · p95 15ms</title><rect x="51" y="62.0" width="12" height="2.0" class="s-fail"/></g><g><title>12/11/2026, 12:10:03 AM · p95 13ms</title><rect x="68" y="62.4" width="12" height="1.6" class="s-fail"/></g><g><title>12/11/2026, 12:11:38 AM · p95 9.9ms</title><rect x="85" y="62.7" width="12" height="1.3" class="s-fail"/></g><line x1="0" x2="335" y1="0.0" y2="0.0" class="budget" vector-effect="non-scaling-stroke"><title>Budget: p95 under 500ms</title></line></svg>
+  <div class="grid2"><div><h3>Thresholds</h3><ul class="thr"><li><span class="pill fail">✗</span><code>checks</code>rate&gt;0.99<span class="muted">· actual 77.8%</span></li><li><span class="pill pass">✓</span><code>http_req_duration</code>p(95)&lt;500<span class="muted">· actual 9.9ms</span></li><li><span class="pill fail">✗</span><code>http_req_failed</code>rate&lt;0.01<span class="muted">· actual 20.0%</span></li><li><span class="pill fail">✗</span><code>http_req_failed</code>rate&lt;0.10<span class="muted">· actual 20.0%</span></li></ul></div><div><h3>Checks</h3><table><thead><tr><th>Check</th><th class="num">Passed</th><th class="num">Failed</th></tr></thead><tbody><tr><td>findPetsByStatus › findPetsByStatus status 200</td><td class="num">10</td><td class="num">0</td></tr><tr><td>findPetsByStatus › findPetsByStatus body shape</td><td class="num">10</td><td class="num">0</td></tr><tr><td>findPetsByTags › findPetsByTags status 200</td><td class="num">0</td><td class="num" style="color:var(--fail)">10</td></tr><tr><td>findPetsByTags › findPetsByTags body shape</td><td class="num">10</td><td class="num">0</td></tr><tr><td>getInventory › getInventory status 200</td><td class="num">10</td><td class="num">0</td></tr><tr><td>getInventory › getInventory body shape</td><td class="num">10</td><td class="num">0</td></tr><tr><td>loginUser › loginUser status 200</td><td class="num">10</td><td class="num">0</td></tr><tr><td>loginUser › loginUser body shape</td><td class="num">0</td><td class="num" style="color:var(--fail)">10</td></tr><tr><td>logoutUser › logoutUser status 200</td><td class="num">10</td><td class="num">0</td></tr></tbody></table></div></div>
+</section></div>
+
+  <footer>Generated by AutoKit</footer>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  try { var saved = localStorage.getItem("autokit-theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+  document.getElementById("theme").addEventListener("click", function () {
+    var current = root.getAttribute("data-theme");
+    var dark = current ? current === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("autokit-theme", next); } catch (e) {}
+  });
+
+  var panels = [].slice.call(document.querySelectorAll(".panel"));
+  var tabs = [].slice.call(document.querySelectorAll(".tab"));
+
+  function show() {
+    var name = (location.hash || "#overview").slice(1);
+    if (!document.querySelector('.panel[data-panel="' + name + '"]')) name = "overview";
+    panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== name; });
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-tab") === name;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+
+  function setupTable(panel) {
+    var tbody = panel.querySelector(".tests tbody");
+    if (!tbody) return;
+    var rows = [].slice.call(tbody.querySelectorAll("tr"));
+    var search = panel.querySelector(".search");
+    var count = panel.querySelector(".count");
+    var chips = [].slice.call(panel.querySelectorAll(".chip[data-filter]"));
+    var filter = "all";
+
+    function apply() {
+      var q = search.value.trim().toLowerCase(), shown = 0;
+      rows.forEach(function (r) {
+        var ok = (filter === "all" || r.getAttribute("data-status") === filter) && r.getAttribute("data-text").indexOf(q) >= 0;
+        r.hidden = !ok;
+        if (ok) shown++;
+      });
+      count.textContent = shown + " of " + rows.length;
+    }
+
+    chips.forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        filter = chip.getAttribute("data-filter");
+        chips.forEach(function (c) { c.classList.toggle("active", c === chip); });
+        apply();
+      });
+    });
+    search.addEventListener("input", apply);
+
+    var dir = -1;
+    panel.querySelector(".sort-duration").addEventListener("click", function () {
+      rows.sort(function (a, b) { return dir * (Number(a.getAttribute("data-ms")) - Number(b.getAttribute("data-ms"))); });
+      dir = -dir;
+      rows.forEach(function (r) { tbody.appendChild(r); });
+    });
+
+    apply();
+  }
+
+  window.addEventListener("hashchange", function () { show(); window.scrollTo(0, 0); });
+  panels.forEach(setupTable);
+  show();
+})();
+</script>
+</body>
+</html>

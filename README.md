@@ -1,6 +1,7 @@
 # AutoKit
 
 [![CI](https://github.com/attuye/autokit/actions/workflows/ci.yml/badge.svg)](https://github.com/attuye/autokit/actions/workflows/ci.yml)
+**[▶ Live demo report](https://attuye.github.io/autokit/demo/)**: UI, API and performance results from a sample project, in one page.
 
 **An automation assistant for Playwright test suites** · by Attuye
 

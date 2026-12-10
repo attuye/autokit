@@ -5,7 +5,7 @@ import { type Fingerprint, fingerprintToRaw } from "../../core/fingerprint.js";
 import { buildCandidates, pickLocator } from "../../core/locators.js";
 import type { FingerprintFile } from "../ui/fingerprints.js";
 import { normalizeLocator, type BrokenLocator } from "./broken.js";
-import { rankCandidates, type Score } from "./match.js";
+import { rankCandidates, type Score } from "../../core/match.js";
 
 export type HealStatus = "proposed" | "review" | "no-match" | "still-works" | "error";
 

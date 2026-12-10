@@ -1,6 +1,6 @@
 import type { Fingerprint } from "../../core/fingerprint.js";
 import { fingerprintToRaw } from "../../core/fingerprint.js";
-import { scoreCandidate } from "../heal/match.js";
+import { scoreCandidate } from "../../core/match.js";
 import { actionName, NameRegistry } from "./naming.js";
 import type { PageObjectMember } from "./template.js";
 

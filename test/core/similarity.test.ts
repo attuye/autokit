@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { similarity } from "../../src/modules/heal/similarity.js";
+import { similarity } from "../../src/core/similarity.js";
 
 describe("similarity", () => {
   it("is 1 for the same text, ignoring case and punctuation", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fingerprintToRaw, type Fingerprint } from "../../src/core/fingerprint.js";
-import { rankCandidates, scoreCandidate } from "../../src/modules/heal/match.js";
+import { rankCandidates, scoreCandidate } from "../../src/core/match.js";
 
 const button = (name: string, extra: Fingerprint = {}): Fingerprint => ({
     tag: "button", role: "button", name, text: name, form: "login", ...extra,

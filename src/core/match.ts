@@ -1,5 +1,5 @@
-import type { RawElement } from "../../core/domReader.js";
-import type { Fingerprint } from "../../core/fingerprint.js";
+import type { RawElement } from "./domReader.js";
+import type { Fingerprint } from "./fingerprint.js";
 import { similarity } from "./similarity.js";
 
 export interface Score {

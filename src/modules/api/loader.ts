@@ -1,4 +1,6 @@
 import SwaggerParser from "@apidevtools/swagger-parser";
+import { readFile } from "node:fs/promises";
+import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS, type ApiOperation, type ApiParam, type ApiResponse, type ApiSpec } from "./model.js";
 
 type Obj = Record<string, any>;
@@ -55,20 +57,58 @@ function readResponses(responses: Obj): ApiResponse[] {
   });
 }
 
+const isUrl = (s: string) => /^https?:\/\//i.test(s);
+
+// Downloads or reads the spec ourselves, so every failure names its real cause
+async function readSource(source: string): Promise<string> {
+  if (!isUrl(source)) {
+    try {
+      return await readFile(source, "utf8");
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      throw new Error(`Could not read the spec file ${source}: ${code ?? (err as Error).message}`);
+    }
+  }
+  let res: Response;
+  try {
+    res = await fetch(source, { signal: AbortSignal.timeout(30_000) });
+  } catch (err) {
+    const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+    const reason = cause?.code ?? cause?.message ?? (err as Error).message;
+    throw new Error(`Could not download the spec from ${source}: ${reason}. Is the server running?`);
+  }
+  if (!res.ok)
+    throw new Error(`Could not download the spec from ${source}: HTTP ${res.status} ${res.statusText}`.trim());
+  return res.text();
+}
+
+function parseSpec(text: string, source: string): Obj {
+  try {
+    return JSON.parse(text) as Obj;
+  } catch {
+    // not JSON: try YAML
+  }
+  try {
+    const doc = parseYaml(text);
+    if (doc && typeof doc === "object") return doc as Obj;
+  } catch (err) {
+    throw new Error(`The spec at ${source} is not valid JSON or YAML: ${(err as Error).message.split("\n")[0]}`);
+  }
+  throw new Error(`The spec at ${source} is not valid JSON or YAML.`);
+}
+
 export async function loadSpec(source: string): Promise<ApiSpec> {
+  const doc = parseSpec(await readSource(source), source);
+  // Before dereference: swagger-parser rewrites relative servers in place and drops the port
+  const baseUrl = resolveBaseUrl(doc.servers?.[0], source);
+
   let api: Obj;
   try {
-    // Resolve every $ref; self-referencing schemas become real object cycles that our generators handle safely
-    api = (await SwaggerParser.dereference(source, { dereference: { circular: true } })) as Obj;
+    // Resolve every $ref. Passing the source too lets refs to other files resolve relative to it.
+    // Self-referencing schemas become real object cycles that our generators handle safely.
+    api = (await SwaggerParser.dereference(source, doc as any, { dereference: { circular: true } })) as Obj;
   } catch (err) {
-    const msg = (err as Error).message;
-    if (msg.includes(source) || /ENOENT|ECONNREFUSED|ENOTFOUND/.test(msg)) {
-      throw new Error(
-        `Could not load the spec from ${source}. Check the URL or file path, and that the server is running.` +
-          (source.includes("localhost") ? " Tip: try 127.0.0.1 instead of localhost." : ""),
-      );
-    }
-    throw err; // a real problem inside the spec, e.g. a broken $ref
+    throw new Error(`The spec at ${source} has a problem: ${(err as Error).message.split("\n")[0]}`);
   }
 
   if (typeof api.openapi !== "string" || !api.openapi.startsWith("3.")) {
@@ -108,7 +148,7 @@ export async function loadSpec(source: string): Promise<ApiSpec> {
   return {
     title: api.info?.title ?? "API",
     version: api.info?.version ?? "",
-    baseUrl: resolveBaseUrl(api.servers?.[0], source),
+    baseUrl,
     operations,
   };
 }

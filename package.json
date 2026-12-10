@@ -25,7 +25,8 @@
   "dependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
     "commander": "^15.1.0",
-    "playwright": "^1.65.2"
+    "playwright": "^1.65.2",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

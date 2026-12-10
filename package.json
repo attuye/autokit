@@ -1,26 +1,58 @@
 {
   "name": "@attuye/autokit",
   "version": "0.1.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "dev": "tsx src/cli/index.ts",
-    "build": "tsc",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "knip": "knip",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+  "description": "Automation assistant for Playwright suites: page objects, API tests from OpenAPI, k6 scripts, flaky-test analysis, self-healing locators and an HTML report",
+  "keywords": [
+    "playwright",
+    "test-automation",
+    "page-object",
+    "openapi",
+    "api-testing",
+    "k6",
+    "performance-testing",
+    "flaky-tests",
+    "self-healing",
+    "test-report",
+    "cli"
+  ],
+  "author": "Attu (https://github.com/attuye)",
+  "license": "MIT",
+  "homepage": "https://github.com/attuye/autokit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/attuye/autokit.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/attuye/autokit/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "bin": {
     "autokit": "dist/cli/index.js"
+  },
+  "exports": {
+    "./reporter": "./dist/modules/flaky/reporter.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "dev": "tsx src/cli/index.ts",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "knip": "knip",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm test"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
@@ -39,9 +71,6 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  },
-  "exports": {
-    "./reporter": "./dist/modules/flaky/reporter.js"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.40"

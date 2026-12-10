@@ -3,11 +3,13 @@ import { toShape } from "../../src/modules/perf/k6ChecksGen.js";
 
 describe("toShape", () => {
   it("keeps required keys and nested types", () => {
-    expect(toShape({
-      type: "object",
-      required: ["name"],
-      properties: { name: { type: "string" }, tags: { type: "array", items: { type: "string" } } },
-    })).toEqual({
+    expect(
+      toShape({
+        type: "object",
+        required: ["name"],
+        properties: { name: { type: "string" }, tags: { type: "array", items: { type: "string" } } },
+      }),
+    ).toEqual({
       t: "object",
       req: ["name"],
       props: { name: { t: "string" }, tags: { t: "array", items: { t: "string" } } },
@@ -24,12 +26,14 @@ describe("toShape", () => {
   });
 
   it("merges allOf", () => {
-    expect(toShape({
-      allOf: [
-        { type: "object", required: ["id"], properties: { id: { type: "integer" } } },
-        { type: "object", properties: { name: { type: "string" } } },
-      ],
-    })).toEqual({ t: "object", req: ["id"], props: { id: { t: "integer" }, name: { t: "string" } } });
+    expect(
+      toShape({
+        allOf: [
+          { type: "object", required: ["id"], properties: { id: { type: "integer" } } },
+          { type: "object", properties: { name: { type: "string" } } },
+        ],
+      }),
+    ).toEqual({ t: "object", req: ["id"], props: { id: { t: "integer" }, name: { t: "string" } } });
   });
 
   it("accepts anything for alternatives and circular refs", () => {

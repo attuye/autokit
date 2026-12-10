@@ -5,8 +5,8 @@ import { similarity } from "./similarity.js";
 export interface Score {
   el: RawElement;
   confidence: number; // 0..1
-  matched: string[];  // signals that matched exactly
-  changed: string[];  // signals that differ, e.g. name "Sign in" → "Login"
+  matched: string[]; // signals that matched exactly
+  changed: string[]; // signals that differ, e.g. name "Sign in" → "Login"
 }
 
 type Key = keyof RawElement;

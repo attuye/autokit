@@ -9,16 +9,19 @@ export interface AIProvider {
 class OllamaProvider implements AIProvider {
   constructor(
     private model = process.env.AUTOKIT_MODEL ?? "qwen3:8b",
-    private baseUrl = process.env.OLLAMA_URL ?? "http://localhost:11434"
+    private baseUrl = process.env.OLLAMA_URL ?? "http://localhost:11434",
   ) {}
 
-    async generate(prompt: string, opts?: GenerateOpts): Promise<string> {
+  async generate(prompt: string, opts?: GenerateOpts): Promise<string> {
     const res = await fetch(`${this.baseUrl}/api/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: this.model, prompt, stream: false, think: false,
-        options: {temprature: 0},
+        model: this.model,
+        prompt,
+        stream: false,
+        think: false,
+        options: { temprature: 0 },
         ...(opts?.json ? { format: "json" } : {}),
       }),
     });

@@ -14,7 +14,10 @@ export const CATEGORY_LABEL: Record<FailureCategory, string> = {
 const RULES: [FailureCategory, RegExp][] = [
   ["missing-file", /ENOENT|no such file or directory/i],
   ["network", /net::ERR_|ECONNREFUSED|ENOTFOUND|ECONNRESET|ETIMEDOUT|socket hang up/i],
-  ["config", /browserType\.launch|Unsupported .*channel|Executable doesn't exist|Cannot find module|ReferenceError|SyntaxError|TypeError|is not a function|was called with undefined/i],
+  [
+    "config",
+    /browserType\.launch|Unsupported .*channel|Executable doesn't exist|Cannot find module|ReferenceError|SyntaxError|TypeError|is not a function|was called with undefined/i,
+  ],
   ["timeout", /timeout (of )?\d+ms exceeded|TimeoutError/i],
   ["http", /^HTTP \d{3} \(expected \d{3}\)/],
   ["assertion", /expect\(|AssertionError/i],
@@ -28,13 +31,13 @@ export function categorize(error?: string): FailureCategory {
 
 export interface FailureGroup<T> {
   category: FailureCategory;
-  file?: string;   // set when grouped by file
-  error?: string;  // representative error message
+  file?: string; // set when grouped by file
+  error?: string; // representative error message
   tests: T[];
 }
 
 export function groupFailures<T extends { category: FailureCategory; file: string; lastError?: string }>(
-  items: T[]
+  items: T[],
 ): FailureGroup<T>[] {
   const groups = new Map<string, FailureGroup<T>>();
   for (const t of items) {
@@ -42,9 +45,14 @@ export function groupFailures<T extends { category: FailureCategory; file: strin
     const key = byFile
       ? `${t.category}|${t.file}`
       : t.category === "http"
-        ? `http|${(t.lastError ?? "").slice(0, 23)}`  // "HTTP 404 (expected 200)"
+        ? `http|${(t.lastError ?? "").slice(0, 23)}` // "HTTP 404 (expected 200)"
         : `${t.category}|${(t.lastError ?? "").replace(/\d+/g, "N").slice(0, 120)}`;
-    const g = groups.get(key) ?? { category: t.category, file: byFile ? t.file : undefined, error: t.lastError, tests: [] };
+    const g = groups.get(key) ?? {
+      category: t.category,
+      file: byFile ? t.file : undefined,
+      error: t.lastError,
+      tests: [],
+    };
     g.tests.push(t);
     groups.set(key, g);
   }

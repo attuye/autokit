@@ -27,7 +27,10 @@ function runTsc(project: string): string[] {
 }
 
 // Type-checks every .ts file in a folder with Playwright-style settings
-export function typecheck(dir: string, opts: { compilerOptions?: Record<string, unknown>; exclude?: string[] } = {}): string[] {
+export function typecheck(
+  dir: string,
+  opts: { compilerOptions?: Record<string, unknown>; exclude?: string[] } = {},
+): string[] {
   const config = {
     compilerOptions: { ...BASE_OPTIONS, ...opts.compilerOptions },
     include: ["**/*.ts"],

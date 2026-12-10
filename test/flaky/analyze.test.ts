@@ -5,7 +5,9 @@ import { rec, run } from "../helpers.js";
 
 type Outcome = TestRecord["outcome"];
 const history = (outcomes: Outcome[]) =>
-  outcomes.map((outcome, i) => run([rec({ title: "login", outcome, error: outcome === "unexpected" ? "boom" : undefined })], i));
+  outcomes.map((outcome, i) =>
+    run([rec({ title: "login", outcome, error: outcome === "unexpected" ? "boom" : undefined })], i),
+  );
 
 const verdictOf = (outcomes: Outcome[], minRuns = 3) => analyze(history(outcomes), minRuns)[0]?.verdict;
 

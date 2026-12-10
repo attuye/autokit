@@ -24,7 +24,7 @@ export async function withPage<T>(url: string, fn: (page: Page) => Promise<T>, o
       const timeout = opts.timeout ?? 60_000;
       const response = await page.goto(url, { waitUntil: "load", timeout });
       if (response && response.status() >= 400) throw new Error(`${url} returned HTTP ${response.status()}`);
-      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => { });
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
 
       if (isRedirected(url, page.url())) {
         const msg = `Redirected to ${page.url()}. If that's a login page, your session is missing or expired.`;

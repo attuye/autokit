@@ -22,7 +22,7 @@ Return JSON only: {"choice": <candidate number, or -1 if none is the same elemen
 // AI breaks ties between real candidates; it never invents a locator
 export async function aiTieBreak(
   results: HealResult[],
-  fingerprintOf: (r: HealResult) => Fingerprint | undefined
+  fingerprintOf: (r: HealResult) => Fingerprint | undefined,
 ): Promise<void> {
   for (const r of results) {
     if ((r.status !== "review" && r.status !== "no-match") || !r.alternatives?.length) continue;

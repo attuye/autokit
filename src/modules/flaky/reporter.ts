@@ -11,7 +11,7 @@ export interface TestRecord {
   retries: number;
   durationMs: number;
   error?: string;
-  locator?: string;                         // locator from the error, if any
+  locator?: string; // locator from the error, if any
   locatorIssue?: "not-found" | "ambiguous"; // only set for locator problems
   httpStatus?: { expected: number; received: number }; // from expect(res.status()).toBe(...) failures
 }
@@ -36,7 +36,8 @@ export function locatorFailure(msg: string): { locator: string; issue: "not-foun
   const locator = (msg.match(LOCATOR_LINE) ?? msg.match(WAITING_LINE))?.[1]?.trim();
   if (!locator) return undefined;
   if (/strict mode violation/i.test(msg)) return { locator, issue: "ambiguous" };
-  if (/element\(s\) not found/i.test(msg) || /locator\.\w+: .*timeout/i.test(msg)) return { locator, issue: "not-found" };
+  if (/element\(s\) not found/i.test(msg) || /locator\.\w+: .*timeout/i.test(msg))
+    return { locator, issue: "not-found" };
   return undefined;
 }
 
@@ -83,13 +84,17 @@ export default class FlakyReporter implements Reporter {
     const status = fullError ? httpStatusOf(fullError) : undefined;
 
     this.tests.set(key, {
-      key, title, file, project,
+      key,
+      title,
+      file,
+      project,
       outcome: test.outcome(),
       retries: result.retry,
       durationMs: (prev?.durationMs ?? 0) + result.duration,
       error: (() => {
         const first = result.error?.message ? stripAnsi(result.error.message).split("\n")[0] : undefined;
-        if (status) return `HTTP ${status.received} (expected ${status.expected})${first ? `: ${first}` : ""}`.slice(0, 300);
+        if (status)
+          return `HTTP ${status.received} (expected ${status.expected})${first ? `: ${first}` : ""}`.slice(0, 300);
         return first?.slice(0, 300) ?? prev?.error;
       })(),
       httpStatus: status,

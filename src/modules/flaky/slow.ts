@@ -8,7 +8,7 @@ export interface SlowTest {
   runs: number;
   medianMs: number;
   maxMs: number;
- neverPassed: boolean;
+  neverPassed: boolean;
 }
 
 const median = (xs: number[]) => {
@@ -34,7 +34,10 @@ export function slowTests(runs: RunRecord[]): SlowTest[] {
     .map(([key, e]) => {
       const durations = e.passing.length ? e.passing : e.all;
       return {
-        key, title: e.last.title, file: e.last.file, project: e.last.project,
+        key,
+        title: e.last.title,
+        file: e.last.file,
+        project: e.last.project,
         runs: e.all.length,
         medianMs: median(durations),
         maxMs: Math.max(...durations),

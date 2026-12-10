@@ -33,7 +33,11 @@ export async function readFingerprints(file: string): Promise<FingerprintFile | 
 }
 
 // Pages scanned now get fresh records; pages not scanned (or failed) keep theirs; pages removed from the config are dropped
-export function buildFingerprints(outcomes: PageOutcome[], existing: FingerprintFile | undefined, configPages: string[]): OutputFile {
+export function buildFingerprints(
+  outcomes: PageOutcome[],
+  existing: FingerprintFile | undefined,
+  configPages: string[],
+): OutputFile {
   const now = new Date().toISOString();
   const byName = new Map(outcomes.map((o) => [o.page.name, o]));
   const pages: Record<string, PageRecord> = {};

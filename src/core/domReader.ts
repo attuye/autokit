@@ -12,7 +12,7 @@ export interface RawElement {
   id: string;
   nameAttr: string;
   text: string;
-  form: string;    // closest form's id, action or name
+  form: string; // closest form's id, action or name
   heading: string; // nearest heading/legend in the element's section
 }
 

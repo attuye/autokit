@@ -38,10 +38,18 @@ export function buildCandidates(el: RawElement): LocatorCandidate[] {
     });
 
   if (el.label)
-    c.push({ strategy: "label", code: `getByLabel(${q(el.label)}, { exact: true })`, locate: (p) => p.getByLabel(el.label, { exact: true }) });
+    c.push({
+      strategy: "label",
+      code: `getByLabel(${q(el.label)}, { exact: true })`,
+      locate: (p) => p.getByLabel(el.label, { exact: true }),
+    });
 
   if (el.placeholder)
-    c.push({ strategy: "placeholder", code: `getByPlaceholder(${q(el.placeholder)}, { exact: true })`, locate: (p) => p.getByPlaceholder(el.placeholder, { exact: true }) });
+    c.push({
+      strategy: "placeholder",
+      code: `getByPlaceholder(${q(el.placeholder)}, { exact: true })`,
+      locate: (p) => p.getByPlaceholder(el.placeholder, { exact: true }),
+    });
 
   if (el.dataTest) {
     const sel = `[data-test=${q(el.dataTest)}]`;
@@ -76,7 +84,10 @@ export function buildCandidates(el: RawElement): LocatorCandidate[] {
 export async function pickLocator(page: Page, el: RawElement): Promise<PickedLocator | null> {
   let fallback: LocatorCandidate | null = null;
   for (const cand of buildCandidates(el)) {
-    const count = await cand.locate(page).count().catch(() => 0);
+    const count = await cand
+      .locate(page)
+      .count()
+      .catch(() => 0);
     if (count === 1) return { candidate: cand, unique: true };
     if (count > 1 && !fallback) fallback = cand;
   }

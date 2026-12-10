@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 export interface OutputFile {
-  path: string;        // relative to the output folder
+  path: string; // relative to the output folder
   content: string;
   overwrite?: boolean; // default true; user-owned files set false
 }
@@ -11,7 +11,7 @@ export interface OutputFile {
 export async function writeOutputs(
   files: OutputFile[],
   outDir: string,
-  opts: { force?: boolean; quiet?: boolean } = {}
+  opts: { force?: boolean; quiet?: boolean } = {},
 ): Promise<void> {
   for (const f of files) {
     const target = join(outDir, f.path);

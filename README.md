@@ -15,22 +15,22 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 
 ## Features
 
-| Command | What it does |
-|---|---|
-| `autokit init` | Sets up a project: config file, reporter, retries, `.gitignore` |
-| `autokit doctor` | Checks the setup and explains each problem it finds |
-| `autokit login <url>` | Saves a logged-in session for scanning protected pages |
-| `autokit gen-po <url>` | Generates a Playwright page object from a live page |
-| `autokit crawl <url>` | Finds your app's pages and adds them to `autokit.ui.json` |
-| `autokit gen-ui` | Generates page objects, fixtures and starter specs for many pages from a config file |
+| Command                  | What it does                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `autokit init`           | Sets up a project: config file, reporter, retries, `.gitignore`                                                   |
+| `autokit doctor`         | Checks the setup and explains each problem it finds                                                               |
+| `autokit login <url>`    | Saves a logged-in session for scanning protected pages                                                            |
+| `autokit gen-po <url>`   | Generates a Playwright page object from a live page                                                               |
+| `autokit crawl <url>`    | Finds your app's pages and adds them to `autokit.ui.json`                                                         |
+| `autokit gen-ui`         | Generates page objects, fixtures and starter specs for many pages from a config file                              |
 | `autokit gen-api <spec>` | Generates typed API clients, tests and CRUD lifecycle tests from an OpenAPI spec, with response schema validation |
-| `autokit gen-k6 <spec>` | Generates k6 performance scripts (TypeScript) with load profiles and thresholds |
-| `autokit perf <script>` | Runs a k6 script and saves its results, including the API's failing responses |
-| `autokit flaky` | Finds flaky and consistently failing tests, grouped by root cause |
-| `autokit slow` | Ranks the slowest tests and shows their share of total test time |
-| `autokit analyze` | Explains the latest run: environment problems, regressions, shared root causes |
-| `autokit heal` | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking |
-| `autokit report` | One self-contained HTML report: Overview · UI · API · Performance |
+| `autokit gen-k6 <spec>`  | Generates k6 performance scripts (TypeScript) with load profiles and thresholds                                   |
+| `autokit perf <script>`  | Runs a k6 script and saves its results, including the API's failing responses                                     |
+| `autokit flaky`          | Finds flaky and consistently failing tests, grouped by root cause                                                 |
+| `autokit slow`           | Ranks the slowest tests and shows their share of total test time                                                  |
+| `autokit analyze`        | Explains the latest run: environment problems, regressions, shared root causes                                    |
+| `autokit heal`           | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking                             |
+| `autokit report`         | One self-contained HTML report: Overview · UI · API · Performance                                                 |
 
 ---
 
@@ -57,6 +57,7 @@ This adds a `file:` dependency, which keeps working across future `npm install` 
 To use the `autokit` command directly in any folder, run `npm link` once in the autokit folder. Otherwise, use `npx autokit ...` inside your project.
 
 **Requirements:** Node.js 20+, and `@playwright/test` in your project. Optional extras:
+
 - [Ollama](https://ollama.com), for `--ai`
 - [k6](https://grafana.com/docs/k6/) v1.0+, for running `gen-k6` scripts and `autokit perf`
 - `ajv` and `ajv-formats` in your project, for `gen-api` schema validation
@@ -104,6 +105,7 @@ autokit doctor
 ```
 
 Checks the things that commonly go wrong, and explains how to fix each one:
+
 - the AutoKit reporter is missing from `playwright.config`
 - `.autokit/` isn't in `.gitignore`, so session cookies could be committed
 - a saved session is missing
@@ -137,9 +139,15 @@ export class GitHubLoginPage {
     this.signInWithPasskeyButton = page.getByRole("button", { name: "Sign in with a passkey", exact: true });
   }
 
-  async fillUsernameOrEmail(value: string) { await this.usernameOrEmailInput.fill(value); }
-  async fillPassword(value: string) { await this.passwordInput.fill(value); }
-  async clickSignIn() { await this.signInButton.click(); }
+  async fillUsernameOrEmail(value: string) {
+    await this.usernameOrEmailInput.fill(value);
+  }
+  async fillPassword(value: string) {
+    await this.passwordInput.fill(value);
+  }
+  async clickSignIn() {
+    await this.signInButton.click();
+  }
 
   // Added by --ai
   async login(username: string, password: string) {
@@ -152,15 +160,15 @@ export class GitHubLoginPage {
 
 Page objects contain **locators and actions only**. Assertions belong in your tests.
 
-| Option | Description |
-|---|---|
-| `-n, --name <ClassName>` | Class name (defaults to one derived from the URL) |
-| `-o, --out <file>` | Write to a file instead of printing |
-| `-r, --root <selector>` | Only scan inside a CSS selector (e.g. `main`, `form[action='/session']`) |
-| `-a, --auth <file>` | Use a saved session (see `login`) |
-| `--ai` | Improve names and add flow methods (e.g. `login()`) using a local LLM |
-| `--headed` | Show the browser while scanning |
-| `-t, --timeout <ms>` | Page load timeout (default 60000) |
+| Option                   | Description                                                              |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `-n, --name <ClassName>` | Class name (defaults to one derived from the URL)                        |
+| `-o, --out <file>`       | Write to a file instead of printing                                      |
+| `-r, --root <selector>`  | Only scan inside a CSS selector (e.g. `main`, `form[action='/session']`) |
+| `-a, --auth <file>`      | Use a saved session (see `login`)                                        |
+| `--ai`                   | Improve names and add flow methods (e.g. `login()`) using a local LLM    |
+| `--headed`               | Show the browser while scanning                                          |
+| `-t, --timeout <ms>`     | Page load timeout (default 60000)                                        |
 
 If a `--root` selector doesn't match, AutoKit suggests ones that do:
 
@@ -226,16 +234,16 @@ tests/ui/
 - **Auth by default**: when `auth` is set at the top, every page uses it unless it says `"auth": false`. Session paths are resolved relative to the config file.
 - **Partial runs**: `--only` and `--new` limit a run to some pages, so a big config doesn't rescan everything.
 
-| Option | Description |
-|---|---|
-| `-c, --config <file>` | Config file (default `autokit.ui.json`) |
-| `-o, --out <dir>` | Output folder (default `tests/ui`) |
-| `--only <names>` | Only these pages, e.g. `--only LoginPage` |
-| `--new` | Only pages that haven't been generated yet |
-| `--ai` | Use AI for every page |
-| `--force` | Overwrite existing specs |
-| `--fresh-names` | Ignore previous names |
-| `--headed` | Show the browser while scanning |
+| Option                | Description                                |
+| --------------------- | ------------------------------------------ |
+| `-c, --config <file>` | Config file (default `autokit.ui.json`)    |
+| `-o, --out <dir>`     | Output folder (default `tests/ui`)         |
+| `--only <names>`      | Only these pages, e.g. `--only LoginPage`  |
+| `--new`               | Only pages that haven't been generated yet |
+| `--ai`                | Use AI for every page                      |
+| `--force`             | Overwrite existing specs                   |
+| `--fresh-names`       | Ignore previous names                      |
+| `--headed`            | Show the browser while scanning            |
 
 An example config lives in `examples/ui-the-internet/`.
 
@@ -270,12 +278,12 @@ On the Swagger Petstore, the generated suite found 7 places where the API doesn'
 ✘ loginUser returns 200                             "response is not valid JSON: Logged in user session: ..."
 ```
 
-| Option | Description |
-|---|---|
-| `--list` | Only list the operations and lifecycles found |
-| `-o, --out <dir>` | Output folder |
+| Option                  | Description                                     |
+| ----------------------- | ----------------------------------------------- |
+| `--list`                | Only list the operations and lifecycles found   |
+| `-o, --out <dir>`       | Output folder                                   |
 | `--base-url-env <name>` | Name of the env var that overrides the base URL |
-| `--force` | Overwrite existing test files |
+| `--force`               | Overwrite existing test files                   |
 
 Supports OpenAPI 3.x (JSON or YAML, file or URL). Convert Swagger 2.0 specs first with `npx swagger2openapi`.
 
@@ -297,13 +305,13 @@ perf/
 
 Uses the same spec model and sample data as `gen-api`, and outputs **native TypeScript** (k6 v1.0+, no build step).
 
-| Profile | Shape |
-|---|---|
-| `smoke` (default) | 1 user, 30s |
-| `load` | ramp to 10 users, hold 3 min |
-| `stress` | climb to 100 users |
-| `spike` | 5 → 100 users in 10s |
-| `soak` | 10 users, 30 min |
+| Profile           | Shape                        |
+| ----------------- | ---------------------------- |
+| `smoke` (default) | 1 user, 30s                  |
+| `load`            | ramp to 10 users, hold 3 min |
+| `stress`          | climb to 100 users           |
+| `spike`           | 5 → 100 users in 10s         |
+| `soak`            | 10 users, 30 min             |
 
 Or run a constant load with `-e VUS=20 -e DURATION=2m`.
 
@@ -430,15 +438,15 @@ autokit analyze
 
 Looks for patterns in the latest run, so you know where to start before debugging individual tests:
 
-| Finding | Meaning |
-|---|---|
-| Environment problem likely | Most failures got the same kind of status: 404/405 (wrong URL or path), 401/403 (credentials), 5xx (the server is failing) |
-| Server unreachable | Tests couldn't connect: is the server running? |
-| Setup failed | Other failures may only be consequences |
-| Many timeouts | The app may be slow or partly down |
-| Elements not found across pages | The session expired, or the UI changed (`autokit heal`) |
-| One root cause | Most failures share the same error |
-| New failures / fixed tests | Compared with the previous run |
+| Finding                         | Meaning                                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Environment problem likely      | Most failures got the same kind of status: 404/405 (wrong URL or path), 401/403 (credentials), 5xx (the server is failing) |
+| Server unreachable              | Tests couldn't connect: is the server running?                                                                             |
+| Setup failed                    | Other failures may only be consequences                                                                                    |
+| Many timeouts                   | The app may be slow or partly down                                                                                         |
+| Elements not found across pages | The session expired, or the UI changed (`autokit heal`)                                                                    |
+| One root cause                  | Most failures share the same error                                                                                         |
+| New failures / fixed tests      | Compared with the previous run                                                                                             |
 
 It also says how many failures no pattern explains: those are the ones to look at one by one. See `autokit analyze --help` for the options.
 
@@ -462,15 +470,16 @@ autokit heal --fingerprints tests/ui/pages/fingerprints.json
 ```
 
 **How it works:**
+
 1. `gen-ui` saves a **fingerprint** of every element: role, name, label, placeholder, test ID, `id`, `name` attribute, tag, type, form and section heading.
 2. The AutoKit **reporter** records which locators failed, telling "element not found" apart from "element found, but the assertion failed" (which is never healed).
 3. `heal` opens the page, **scores every current element** against the fingerprint, and builds a fresh, unique locator for the best match.
 
-| Confidence | Result |
-|---|---|
-| ≥ 60%, with a clear winner | ✔ proposed |
-| 40–60%, or a close runner-up | ? needs review |
-| < 40% | ✖ no confident match: possibly a real bug, not healed |
+| Confidence                   | Result                                                |
+| ---------------------------- | ----------------------------------------------------- |
+| ≥ 60%, with a clear winner   | ✔ proposed                                            |
+| 40–60%, or a close runner-up | ? needs review                                        |
+| < 40%                        | ✖ no confident match: possibly a real bug, not healed |
 
 - `--apply` writes proposed fixes to the page objects and `fingerprints.json`. Reviews are never applied.
 - `--ai` lets the local model break ties by meaning. It can only choose between real candidates, and it can't promote a weak match to an automatic fix:
@@ -484,14 +493,14 @@ autokit heal --fingerprints tests/ui/pages/fingerprints.json
 
 Run the tests **before** `heal`: it works from the latest run in `.autokit/runs.jsonl`.
 
-| Option | Description |
-|---|---|
-| `--fingerprints <path>` | Fingerprints written by `gen-ui` |
-| `-a, --auth <file>` | Session for protected pages |
-| `--min-confidence <n>` | Threshold for proposals (default 0.6) |
-| `--review-confidence <n>` | Threshold for reviews (default 0.4) |
-| `--apply` | Write proposed fixes |
-| `--ai` | AI tie-break |
+| Option                    | Description                           |
+| ------------------------- | ------------------------------------- |
+| `--fingerprints <path>`   | Fingerprints written by `gen-ui`      |
+| `-a, --auth <file>`       | Session for protected pages           |
+| `--min-confidence <n>`    | Threshold for proposals (default 0.6) |
+| `--review-confidence <n>` | Threshold for reviews (default 0.4)   |
+| `--apply`                 | Write proposed fixes                  |
+| `--ai`                    | AI tie-break                          |
 
 ---
 
@@ -511,12 +520,12 @@ A test counts as **API** when its Playwright project or file path contains `api`
 
 The report has light and dark themes, prints cleanly, and keeps the selected tab in the URL (`report.html#perf`), so a link opens the same tab.
 
-| Option | Description |
-|---|---|
+| Option              | Description                                  |
+| ------------------- | -------------------------------------------- |
 | `-f, --file <path>` | Test history (default `.autokit/runs.jsonl`) |
-| `--perf <dir>` | k6 results (default `.autokit/perf`) |
-| `-o, --out <file>` | Output file (default `.autokit/report.html`) |
-| `--open` | Open the report in your browser |
+| `--perf <dir>`      | k6 results (default `.autokit/perf`)         |
+| `-o, --out <file>`  | Output file (default `.autokit/report.html`) |
+| `--open`            | Open the report in your browser              |
 
 ---
 
@@ -524,10 +533,10 @@ The report has light and dark themes, prints cleanly, and keeps the selected tab
 
 AutoKit uses a local model through Ollama by default, so nothing leaves your machine.
 
-| Variable | Default |
-|---|---|
-| `AUTOKIT_MODEL` | `qwen3:8b` |
-| `OLLAMA_URL` | `http://localhost:11434` |
+| Variable        | Default                  |
+| --------------- | ------------------------ |
+| `AUTOKIT_MODEL` | `qwen3:8b`               |
+| `OLLAMA_URL`    | `http://localhost:11434` |
 
 Check the connection with `autokit ping-ai`. The provider layer is swappable, so other providers can be added without touching the modules.
 

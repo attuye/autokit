@@ -13,64 +13,67 @@ export interface Budget {
 }
 
 function renderConfig(spec: ApiSpec, envVar: string, budget: Budget): string {
-  return HEADER + [
-    `import type { Options } from "k6/options";`,
-    ``,
-    `// Override with: k6 run -e ${envVar}=https://staging.example.com/api script.ts`,
-    `export const BASE_URL = (__ENV.${envVar} || ${JSON.stringify(spec.baseUrl)}).replace(/\\/$/, "");`,
-    ``,
-    `// Choose with -e PROFILE=smoke|load|stress|spike|soak (default: smoke)`,
-    `// Or run a constant load with -e VUS=20 -e DURATION=2m`,
-    `export const PROFILES: Record<string, Options> = {`,
-    `  // Sanity check: does it work at all?`,
-    `  smoke: { vus: 1, duration: "30s" },`,
-    `  // Normal expected traffic`,
-    `  load: { stages: [{ duration: "1m", target: 10 }, { duration: "3m", target: 10 }, { duration: "1m", target: 0 }] },`,
-    `  // Beyond normal: where does it start to degrade?`,
-    `  stress: { stages: [{ duration: "2m", target: 20 }, { duration: "3m", target: 50 }, { duration: "2m", target: 100 }, { duration: "2m", target: 0 }] },`,
-    `  // Sudden burst, then back to normal`,
-    `  spike: { stages: [{ duration: "30s", target: 5 }, { duration: "10s", target: 100 }, { duration: "1m", target: 100 }, { duration: "10s", target: 5 }, { duration: "30s", target: 0 }] },`,
-    `  // Moderate load for a long time: leaks, slow degradation`,
-    `  soak: { stages: [{ duration: "2m", target: 10 }, { duration: "30m", target: 10 }, { duration: "2m", target: 0 }] },`,
-    `};`,
-    ``,
-    `// Pass/fail budget. Override with -e P95_MS=800 -e MAX_ERROR_RATE=0.02`,
-    `const P95_MS = Number(__ENV.P95_MS || ${budget.p95Ms});`,
-    `const MAX_ERROR_RATE = Number(__ENV.MAX_ERROR_RATE || ${budget.errorRate});`,
-    ``,
-    `export const THRESHOLDS: Options["thresholds"] = {`,
-    `  http_req_duration: ["p(95)<" + P95_MS],`,
-    `  http_req_failed: [`,
-    `    "rate<" + MAX_ERROR_RATE,`,
-    `    // Safety net: stop the run if more than 10% of requests fail`,
-    `    { threshold: "rate<0.10", abortOnFail: true, delayAbortEval: "30s" },`,
-    `  ],`,
-    `  checks: ["rate>" + (1 - MAX_ERROR_RATE)],`,
-    `};`,
-    ``,
-    `export function buildOptions(): Options {`,
-    `  let load: Options | undefined;`,
-    `  if (__ENV.VUS && __ENV.DURATION) {`,
-    `    load = { vus: Number(__ENV.VUS), duration: __ENV.DURATION };`,
-    `  } else {`,
-    `    const name = (__ENV.PROFILE || "smoke").toLowerCase();`,
-    `    load = PROFILES[name];`,
-    `    if (!load) throw new Error("Unknown PROFILE \\"" + name + "\\". Use one of: " + Object.keys(PROFILES).join(", "));`,
-    `  }`,
-    `  return {`,
-    `    ...load,`,
-    `    thresholds: THRESHOLDS,`,
-    `    summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],`,
-    `  };`,
-    `}`,
-    ``,
-    `// Name of this run's load, used in result file names: "smoke", "load", or "20vus-2m"`,
-    `export function profileName(): string {`,
-    `  if (__ENV.VUS && __ENV.DURATION) return __ENV.VUS + "vus-" + __ENV.DURATION;`,
-    `  return (__ENV.PROFILE || "smoke").toLowerCase();`,
-    `}`,
-    ``,
-  ].join("\n");
+  return (
+    HEADER +
+    [
+      `import type { Options } from "k6/options";`,
+      ``,
+      `// Override with: k6 run -e ${envVar}=https://staging.example.com/api script.ts`,
+      `export const BASE_URL = (__ENV.${envVar} || ${JSON.stringify(spec.baseUrl)}).replace(/\\/$/, "");`,
+      ``,
+      `// Choose with -e PROFILE=smoke|load|stress|spike|soak (default: smoke)`,
+      `// Or run a constant load with -e VUS=20 -e DURATION=2m`,
+      `export const PROFILES: Record<string, Options> = {`,
+      `  // Sanity check: does it work at all?`,
+      `  smoke: { vus: 1, duration: "30s" },`,
+      `  // Normal expected traffic`,
+      `  load: { stages: [{ duration: "1m", target: 10 }, { duration: "3m", target: 10 }, { duration: "1m", target: 0 }] },`,
+      `  // Beyond normal: where does it start to degrade?`,
+      `  stress: { stages: [{ duration: "2m", target: 20 }, { duration: "3m", target: 50 }, { duration: "2m", target: 100 }, { duration: "2m", target: 0 }] },`,
+      `  // Sudden burst, then back to normal`,
+      `  spike: { stages: [{ duration: "30s", target: 5 }, { duration: "10s", target: 100 }, { duration: "1m", target: 100 }, { duration: "10s", target: 5 }, { duration: "30s", target: 0 }] },`,
+      `  // Moderate load for a long time: leaks, slow degradation`,
+      `  soak: { stages: [{ duration: "2m", target: 10 }, { duration: "30m", target: 10 }, { duration: "2m", target: 0 }] },`,
+      `};`,
+      ``,
+      `// Pass/fail budget. Override with -e P95_MS=800 -e MAX_ERROR_RATE=0.02`,
+      `const P95_MS = Number(__ENV.P95_MS || ${budget.p95Ms});`,
+      `const MAX_ERROR_RATE = Number(__ENV.MAX_ERROR_RATE || ${budget.errorRate});`,
+      ``,
+      `export const THRESHOLDS: Options["thresholds"] = {`,
+      `  http_req_duration: ["p(95)<" + P95_MS],`,
+      `  http_req_failed: [`,
+      `    "rate<" + MAX_ERROR_RATE,`,
+      `    // Safety net: stop the run if more than 10% of requests fail`,
+      `    { threshold: "rate<0.10", abortOnFail: true, delayAbortEval: "30s" },`,
+      `  ],`,
+      `  checks: ["rate>" + (1 - MAX_ERROR_RATE)],`,
+      `};`,
+      ``,
+      `export function buildOptions(): Options {`,
+      `  let load: Options | undefined;`,
+      `  if (__ENV.VUS && __ENV.DURATION) {`,
+      `    load = { vus: Number(__ENV.VUS), duration: __ENV.DURATION };`,
+      `  } else {`,
+      `    const name = (__ENV.PROFILE || "smoke").toLowerCase();`,
+      `    load = PROFILES[name];`,
+      `    if (!load) throw new Error("Unknown PROFILE \\"" + name + "\\". Use one of: " + Object.keys(PROFILES).join(", "));`,
+      `  }`,
+      `  return {`,
+      `    ...load,`,
+      `    thresholds: THRESHOLDS,`,
+      `    summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],`,
+      `  };`,
+      `}`,
+      ``,
+      `// Name of this run's load, used in result file names: "smoke", "load", or "20vus-2m"`,
+      `export function profileName(): string {`,
+      `  if (__ENV.VUS && __ENV.DURATION) return __ENV.VUS + "vus-" + __ENV.DURATION;`,
+      `  return (__ENV.PROFILE || "smoke").toLowerCase();`,
+      `}`,
+      ``,
+    ].join("\n")
+  );
 }
 
 const HELPERS = [
@@ -124,7 +127,10 @@ function renderFunction(op: ApiOperation): string[] {
     }
   }
 
-  const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => "${encodeURIComponent(String(" + toIdentifier(name) + "))}");
+  const path = op.path.replace(
+    /\{([^}]+)\}/g,
+    (_, name: string) => "${encodeURIComponent(String(" + toIdentifier(name) + "))}",
+  );
   const url = "`${BASE_URL}" + path + "`" + (hasQuery ? " + qs(query)" : "");
   const tag = JSON.stringify(`${op.method.toUpperCase()} ${op.path}`);
 
@@ -144,64 +150,69 @@ function renderFunction(op: ApiOperation): string[] {
   lines.push(
     `export function ${op.id}(${args.join(", ")}) {`,
     `  return http.request(${JSON.stringify(op.method.toUpperCase())}, ${url}, ${body}, ${params});`,
-    `}`
+    `}`,
   );
   return lines;
 }
 
-const TSCONFIG = JSON.stringify(
-  {
-    compilerOptions: {
-      target: "ES2020",
-      module: "ESNext",
-      moduleResolution: "Bundler",
-      allowImportingTsExtensions: true,
-      noEmit: true,
-      strict: true,
-      skipLibCheck: true,
-      types: ["k6"],
+const TSCONFIG =
+  JSON.stringify(
+    {
+      compilerOptions: {
+        target: "ES2020",
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        allowImportingTsExtensions: true,
+        noEmit: true,
+        strict: true,
+        skipLibCheck: true,
+        types: ["k6"],
+      },
+      include: ["**/*.ts"],
     },
-    include: ["**/*.ts"],
-  },
-  null,
-  2
-) + "\n";
+    null,
+    2,
+  ) + "\n";
 
-const SUMMARY = HEADER + [
-  `import { textSummary } from "https://jslib.k6.io/k6-summary/0.0.2/index.js";`,
-  `import { profileName } from "./config.ts";`,
-  ``,
-  `// Saves each run for "autokit report" and keeps k6's normal console summary.`,
-  `// Run k6 from your project root. The folder must exist: autokit gen-k6 creates it.`,
-  `// Elsewhere (e.g. CI): mkdir it first, or point -e AUTOKIT_RESULTS_DIR=... at an existing folder.`,
-  `const RESULTS_DIR = (__ENV.AUTOKIT_RESULTS_DIR || ".autokit/perf").replace(/\\/$/, "");`,
-  ``,
-  `export function autokitSummary(scenario: string) {`,
-  `  return function handleSummary(data: Record<string, unknown>): Record<string, string> {`,
-  `    const finishedAt = new Date().toISOString();`,
-  `    const profile = profileName();`,
-  `    const file = RESULTS_DIR + "/" + scenario + "-" + profile + "-" + finishedAt.replace(/[:.]/g, "-") + ".json";`,
-  `    return {`,
-  `      stdout: textSummary(data, { indent: " ", enableColors: true }),`,
-  `      [file]: JSON.stringify({ autokit: 1, scenario, profile, finishedAt, data }),`,
-  `    };`,
-  `  };`,
-  `}`,
-  ``,
-].join("\n");
+const SUMMARY =
+  HEADER +
+  [
+    `import { textSummary } from "https://jslib.k6.io/k6-summary/0.0.2/index.js";`,
+    `import { profileName } from "./config.ts";`,
+    ``,
+    `// Saves each run for "autokit report" and keeps k6's normal console summary.`,
+    `// Run k6 from your project root. The folder must exist: autokit gen-k6 creates it.`,
+    `// Elsewhere (e.g. CI): mkdir it first, or point -e AUTOKIT_RESULTS_DIR=... at an existing folder.`,
+    `const RESULTS_DIR = (__ENV.AUTOKIT_RESULTS_DIR || ".autokit/perf").replace(/\\/$/, "");`,
+    ``,
+    `export function autokitSummary(scenario: string) {`,
+    `  return function handleSummary(data: Record<string, unknown>): Record<string, string> {`,
+    `    const finishedAt = new Date().toISOString();`,
+    `    const profile = profileName();`,
+    `    const file = RESULTS_DIR + "/" + scenario + "-" + profile + "-" + finishedAt.replace(/[:.]/g, "-") + ".json";`,
+    `    return {`,
+    `      stdout: textSummary(data, { indent: " ", enableColors: true }),`,
+    `      [file]: JSON.stringify({ autokit: 1, scenario, profile, finishedAt, data }),`,
+    `    };`,
+    `  };`,
+    `}`,
+    ``,
+  ].join("\n");
 
-const JSLIB_TYPES = HEADER + [
-  `// k6 loads this module from the URL at run time; TypeScript needs its type declared here.`,
-  `declare module "https://jslib.k6.io/k6-summary/0.0.2/index.js" {`,
-  `  export function textSummary(data: unknown, options?: { indent?: string; enableColors?: boolean }): string;`,
-  `}`,
-  ``,
-].join("\n");
+const JSLIB_TYPES =
+  HEADER +
+  [
+    `// k6 loads this module from the URL at run time; TypeScript needs its type declared here.`,
+    `declare module "https://jslib.k6.io/k6-summary/0.0.2/index.js" {`,
+    `  export function textSummary(data: unknown, options?: { indent?: string; enableColors?: boolean }): string;`,
+    `}`,
+    ``,
+  ].join("\n");
 
 export function generateK6Client(
   spec: ApiSpec,
   envVar: string,
-  budget: Budget = { p95Ms: 500, errorRate: 0.01 }
+  budget: Budget = { p95Ms: 500, errorRate: 0.01 },
 ): OutputFile[] {
   const fns = spec.operations.flatMap((op) => ["", ...renderFunction(op)]);
   return [

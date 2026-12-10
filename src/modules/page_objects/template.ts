@@ -24,7 +24,12 @@ const ACTION_BODY: Record<ActionKind, (prop: string) => [string, string]> = {
   click: (p) => ["", `await this.${p}.click();`],
 };
 
-export function renderPageObject(className: string, url: string, members: PageObjectMember[], flows: Flow[] = []): string {
+export function renderPageObject(
+  className: string,
+  url: string,
+  members: PageObjectMember[],
+  flows: Flow[] = [],
+): string {
   const out: string[] = [];
   out.push(`import type { Locator, Page } from "@playwright/test";`, "");
   out.push(`export class ${className} {`, "  readonly page: Page;");
@@ -43,7 +48,7 @@ export function renderPageObject(className: string, url: string, members: PageOb
     out.push("", `  async ${m.action.name}(${params}) {`, `    ${body}`, "  }");
   }
 
-    for (const f of flows) {
+  for (const f of flows) {
     const params = f.params.map((p) => `${p}: string`).join(", ");
     out.push("", `  async ${f.name}(${params}) {`);
     for (const s of f.steps) out.push(`    await this.${s.member.action!.name}(${s.arg ?? ""});`);

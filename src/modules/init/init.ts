@@ -35,8 +35,11 @@ export async function runInit(opts: InitOptions): Promise<void> {
       if (!rl) throw new Error("--base-url must be a full URL starting with http:// or https://");
       baseUrl = await ask("Please enter a full URL, e.g. https://staging.myapp.com");
     }
-    const needsLogin = opts.loginPath !== undefined || (!opts.yes && (await confirm("Does the app need a login?", false)));
-    const loginPath = needsLogin ? normalizePath(opts.loginPath ?? (await ask("Login page path", "/login"))) : undefined;
+    const needsLogin =
+      opts.loginPath !== undefined || (!opts.yes && (await confirm("Does the app need a login?", false)));
+    const loginPath = needsLogin
+      ? normalizePath(opts.loginPath ?? (await ask("Login page path", "/login")))
+      : undefined;
     const pages = parsePages(opts.pages ?? (await ask("Pages to scan, comma-separated", "/")));
     const ai = opts.ai ?? (!opts.yes && (await confirm("Use local AI (Ollama) for better names and flows?", false)));
     console.log("");
@@ -44,7 +47,11 @@ export async function runInit(opts: InitOptions): Promise<void> {
     // 2. autokit.ui.json
     const cfgPath = join(opts.cwd, "autokit.ui.json");
     const config = buildUiConfig({ baseUrl, loginPath, pages, ai });
-    if (existsSync(cfgPath) && !opts.force && !(await confirm("autokit.ui.json already exists. Overwrite it?", false))) {
+    if (
+      existsSync(cfgPath) &&
+      !opts.force &&
+      !(await confirm("autokit.ui.json already exists. Overwrite it?", false))
+    ) {
       console.log("• kept the existing autokit.ui.json");
     } else {
       writeFileSync(cfgPath, JSON.stringify(config, null, 2) + "\n");
@@ -66,7 +73,8 @@ export async function runInit(opts: InitOptions): Promise<void> {
       else console.log('⚠ could not edit the reporter automatically: add ["@addisverify/autokit/reporter"] to it');
 
       if (ret.status === "added") console.log("✔ added retries: 1");
-      else if (ret.status === "present") console.log(`• retries already set: ${ret.value} (make sure it is at least 1 where you collect history)`);
+      else if (ret.status === "present")
+        console.log(`• retries already set: ${ret.value} (make sure it is at least 1 where you collect history)`);
       else console.log("⚠ could not add retries automatically: set retries: 1");
     }
 

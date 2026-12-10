@@ -19,13 +19,9 @@ import { registerAnalyze } from "./commands/analyze.js";
 import { registerHeal } from "./commands/heal.js";
 import { registerReport } from "./commands/report.js";
 
-
 const program = new Command();
 
-program
-  .name("autokit")
-  .description("AddisVerify automation assistant for Playwright suites")
-  .version("0.1.0");
+program.name("autokit").description("AddisVerify automation assistant for Playwright suites").version("0.1.0");
 
 // Setup
 registerInit(program);

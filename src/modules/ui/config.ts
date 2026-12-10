@@ -3,17 +3,17 @@ import { dirname, resolve } from "node:path";
 import { classNameFromUrl } from "../page_objects/generate.js";
 
 export interface UiPageConfig {
-  name?: string;           // class name, e.g. LoginPage (derived from the URL if omitted)
-  path?: string;           // joined with baseUrl
-  url?: string;            // full URL, instead of path
-  root?: string;           // CSS selector to scope the scan
+  name?: string; // class name, e.g. LoginPage (derived from the URL if omitted)
+  path?: string; // joined with baseUrl
+  url?: string; // full URL, instead of path
+  root?: string; // CSS selector to scope the scan
   auth?: boolean | string; // false = no session, string = a specific session file
   ai?: boolean;
 }
 
 export interface UiConfig {
   baseUrl?: string;
-  auth?: string;           // default session for every page
+  auth?: string; // default session for every page
   ai?: boolean;
   timeout?: number;
   pages: UiPageConfig[];
@@ -28,8 +28,7 @@ export interface ResolvedPage {
   timeout?: number;
 }
 
-const joinUrl = (base: string, path: string) =>
-  base.replace(/\/$/, "") + (path.startsWith("/") ? path : `/${path}`);
+const joinUrl = (base: string, path: string) => base.replace(/\/$/, "") + (path.startsWith("/") ? path : `/${path}`);
 
 export async function loadUiConfig(file: string, overrides: { ai?: boolean } = {}): Promise<ResolvedPage[]> {
   let raw: string;
@@ -69,10 +68,13 @@ export async function loadUiConfig(file: string, overrides: { ai?: boolean } = {
 
     // Auth: explicit false wins, a string is a specific file, otherwise the top-level default
     const auth =
-      p.auth === false ? undefined
-      : typeof p.auth === "string" ? p.auth
-      : p.auth === true ? cfg.auth ?? ".autokit/auth.json"
-      : cfg.auth;
+      p.auth === false
+        ? undefined
+        : typeof p.auth === "string"
+          ? p.auth
+          : p.auth === true
+            ? (cfg.auth ?? ".autokit/auth.json")
+            : cfg.auth;
 
     return {
       name,

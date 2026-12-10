@@ -1,19 +1,10 @@
 {
-    "$schema": "https://unpkg.com/knip@6/schema.json",
-    "project": [
-        "src/**/*.ts",
-        "test/**/*.ts"
-    ],
-    "ignoreDependencies": [
-        "@types/k6",
-        "ajv",
-        "ajv-formats"
-    ],
-    "ignoreBinaries": [
-        "k6"
-    ],
-    "ignoreExportsUsedInFile": {
-        "interface": true,
-        "type": true
-    }
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "project": ["src/**/*.ts", "test/**/*.ts"],
+  "ignoreDependencies": ["@types/k6", "ajv", "ajv-formats"],
+  "ignoreBinaries": ["k6"],
+  "ignoreExportsUsedInFile": {
+    "interface": true,
+    "type": true
+  }
 }

@@ -18,10 +18,10 @@ export interface ApiResponse {
 }
 
 export interface ApiOperation {
-  id: string;     // valid TS identifier, unique
+  id: string; // valid TS identifier, unique
   method: HttpMethod;
-  path: string;   // e.g. /pet/{petId}
-  tag: string;    // first tag, or "default"
+  path: string; // e.g. /pet/{petId}
+  tag: string; // first tag, or "default"
   summary?: string;
   params: ApiParam[];
   requestBody?: { required: boolean; contentType: string; schema?: Schema };

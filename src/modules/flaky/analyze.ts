@@ -16,7 +16,7 @@ export interface TestStats {
   flips: number;
   score: number; // 0..1
   verdict: Verdict;
-category: FailureCategory;
+  category: FailureCategory;
   lastError?: string;
 }
 
@@ -30,7 +30,11 @@ export async function loadRuns(file: string, maxRuns = 50): Promise<RunRecord[]>
   const runs: RunRecord[] = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
-    try { runs.push(JSON.parse(line) as RunRecord); } catch { /* skip broken line */ }
+    try {
+      runs.push(JSON.parse(line) as RunRecord);
+    } catch {
+      /* skip broken line */
+    }
   }
   return runs.slice(-maxRuns);
 }
@@ -65,8 +69,15 @@ export function analyze(runs: RunRecord[], minRuns = 3): TestStats[] {
     const lastError = [...recs].reverse().find((r) => r.error)?.error;
 
     stats.push({
-      key, title: last.title, file: last.file, project: last.project,
-      runs: recs.length, passed, failed, flakyRuns, flips,
+      key,
+      title: last.title,
+      file: last.file,
+      project: last.project,
+      runs: recs.length,
+      passed,
+      failed,
+      flakyRuns,
+      flips,
       score: Math.min(1, (flakyRuns + flips) / recs.length),
       verdict,
       category: categorize(lastError),

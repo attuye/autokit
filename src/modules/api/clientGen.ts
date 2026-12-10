@@ -18,50 +18,57 @@ const pascal = (s: string) => {
 export const clientName = (tag: string) => `${pascal(tag)}Client`;
 
 export function defaultEnvVar(title: string): string {
-  const words = title.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).slice(0, 2);
+  const words = title
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean)
+    .slice(0, 2);
   return (words.length ? words.join("_") : "API") + "_BASE_URL";
 }
 
 function renderBase(baseUrl: string, envVar: string): string {
-  return HEADER + [
-    `import type { APIRequestContext } from "@playwright/test";`,
-    ``,
-    `const BASE_URL_ENV = ${JSON.stringify(envVar)};`,
-    `const SPEC_BASE_URL = ${JSON.stringify(baseUrl)};`,
-    `export const DEFAULT_BASE_URL = process.env[BASE_URL_ENV] ?? SPEC_BASE_URL;`,
-    ``,
-    `// Say which server the tests call when the override is missing (AUTOKIT_REQUIRE_BASE_URL=1 makes it an error)`,
-    `if (!process.env[BASE_URL_ENV]) {`,
-    `  if (process.env.AUTOKIT_REQUIRE_BASE_URL) throw new Error(BASE_URL_ENV + " is not set");`,
-    `  console.warn("[autokit] " + BASE_URL_ENV + " is not set: API tests call " + SPEC_BASE_URL);`,
-    `}`,
-    ``,
-    `export interface RequestOptions {`,
-    `  headers?: Record<string, string>;`,
-    `  timeout?: number;`,
-    `}`,
-    ``,
-    `export type QueryValue = string | number | boolean | (string | number | boolean)[] | undefined;`,
-    ``,
-    `// Skips undefined values; arrays become repeated keys (?tags=a&tags=b)`,
-    `export function toSearchParams(query: Record<string, QueryValue>): URLSearchParams {`,
-    `  const params = new URLSearchParams();`,
-    `  for (const [key, value] of Object.entries(query)) {`,
-    `    if (value === undefined) continue;`,
-    `    for (const item of Array.isArray(value) ? value : [value]) params.append(key, String(item));`,
-    `  }`,
-    `  return params;`,
-    `}`,
-    ``,
-    `export abstract class BaseClient {`,
-    `  constructor(protected request: APIRequestContext, protected baseUrl: string = DEFAULT_BASE_URL) {}`,
-    ``,
-    `  protected url(path: string): string {`,
-    `    return this.baseUrl.replace(/\\/$/, "") + path;`,
-    `  }`,
-    `}`,
-    ``,
-  ].join("\n");
+  return (
+    HEADER +
+    [
+      `import type { APIRequestContext } from "@playwright/test";`,
+      ``,
+      `const BASE_URL_ENV = ${JSON.stringify(envVar)};`,
+      `const SPEC_BASE_URL = ${JSON.stringify(baseUrl)};`,
+      `export const DEFAULT_BASE_URL = process.env[BASE_URL_ENV] ?? SPEC_BASE_URL;`,
+      ``,
+      `// Say which server the tests call when the override is missing (AUTOKIT_REQUIRE_BASE_URL=1 makes it an error)`,
+      `if (!process.env[BASE_URL_ENV]) {`,
+      `  if (process.env.AUTOKIT_REQUIRE_BASE_URL) throw new Error(BASE_URL_ENV + " is not set");`,
+      `  console.warn("[autokit] " + BASE_URL_ENV + " is not set: API tests call " + SPEC_BASE_URL);`,
+      `}`,
+      ``,
+      `export interface RequestOptions {`,
+      `  headers?: Record<string, string>;`,
+      `  timeout?: number;`,
+      `}`,
+      ``,
+      `export type QueryValue = string | number | boolean | (string | number | boolean)[] | undefined;`,
+      ``,
+      `// Skips undefined values; arrays become repeated keys (?tags=a&tags=b)`,
+      `export function toSearchParams(query: Record<string, QueryValue>): URLSearchParams {`,
+      `  const params = new URLSearchParams();`,
+      `  for (const [key, value] of Object.entries(query)) {`,
+      `    if (value === undefined) continue;`,
+      `    for (const item of Array.isArray(value) ? value : [value]) params.append(key, String(item));`,
+      `  }`,
+      `  return params;`,
+      `}`,
+      ``,
+      `export abstract class BaseClient {`,
+      `  constructor(protected request: APIRequestContext, protected baseUrl: string = DEFAULT_BASE_URL) {}`,
+      ``,
+      `  protected url(path: string): string {`,
+      `    return this.baseUrl.replace(/\\/$/, "") + path;`,
+      `  }`,
+      `}`,
+      ``,
+    ].join("\n")
+  );
 }
 
 function bodyKey(contentType: string): "data" | "form" | "multipart" {
@@ -116,7 +123,10 @@ function renderMethod(op: ApiOperation): string[] {
     }
   });
 
-  const path = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => "${encodeURIComponent(String(" + toIdentifier(name) + "))}");
+  const path = op.path.replace(
+    /\{([^}]+)\}/g,
+    (_, name: string) => "${encodeURIComponent(String(" + toIdentifier(name) + "))}",
+  );
   const url = "this.url(`" + path + "`)";
 
   const reqOpts = ["...options"];
@@ -126,9 +136,10 @@ function renderMethod(op: ApiOperation): string[] {
     reqOpts.push(key === "data" ? "data" : `${key}: data as any`);
   }
 
-  const call = op.method === "options"
-    ? `this.request.fetch(${url}, { ${reqOpts.join(", ")}, method: "OPTIONS" })`
-    : `this.request.${op.method}(${url}, { ${reqOpts.join(", ")} })`;
+  const call =
+    op.method === "options"
+      ? `this.request.fetch(${url}, { ${reqOpts.join(", ")}, method: "OPTIONS" })`
+      : `this.request.${op.method}(${url}, { ${reqOpts.join(", ")} })`;
 
   const lines: string[] = [];
   if (op.summary) lines.push(`  /** ${op.summary.replace(/\*\//g, "")} */`);
@@ -140,7 +151,11 @@ function renderClient(tag: string, ops: ApiOperation[]): string {
   const usesQuery = ops.some((o) => o.params.some((p) => p.in === "query"));
   const imports = ["BaseClient", ...(usesQuery ? ["toSearchParams"] : []), "type RequestOptions"];
 
-  const out = [HEADER + `import { ${imports.join(", ")} } from "./base";`, ``, `export class ${clientName(tag)} extends BaseClient {`];
+  const out = [
+    HEADER + `import { ${imports.join(", ")} } from "./base";`,
+    ``,
+    `export class ${clientName(tag)} extends BaseClient {`,
+  ];
   ops.forEach((op, i) => {
     if (i > 0) out.push("");
     out.push(...renderMethod(op));

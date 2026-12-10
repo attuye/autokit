@@ -39,13 +39,17 @@ function actionKind(el: RawElement): ActionKind | null {
   const r = el.role ?? "";
   if (["button", "link", "tab", "menuitem", "combobox"].includes(r)) return "click";
   if (["checkbox", "radio", "switch"].includes(r)) return "check";
-  if (el.tag === "input" || el.tag === "textarea" || ["textbox", "searchbox", "spinbutton", "slider"].includes(r)) return "fill";
+  if (el.tag === "input" || el.tag === "textarea" || ["textbox", "searchbox", "spinbutton", "slider"].includes(r))
+    return "fill";
   return null;
 }
 
 export function classNameFromUrl(url: string): string {
   const last = new URL(url).pathname.split("/").filter(Boolean).pop() ?? "home";
-  const parts = last.replace(/\.\w+$/, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const parts = last
+    .replace(/\.\w+$/, "")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean);
   const base = parts.map((p) => p[0].toUpperCase() + p.slice(1).toLowerCase()).join("") || "Home";
   return /^\d/.test(base) ? `Page${base}` : `${base}Page`;
 }
@@ -54,34 +58,47 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
   const className = opts.className ?? classNameFromUrl(opts.url);
 
   // Browser work: collect elements and locators, then close the browser
-  const { members, skipped } = await withPage(opts.url, async (page) => {
-    const elements = await readElements(page, opts.root);
-    const props = new NameRegistry();
-    const methods = new NameRegistry();
-    const seen = new Set<string>();
-    const members: PageObjectMember[] = [];
-    let skipped = 0;
+  const { members, skipped } = await withPage(
+    opts.url,
+    async (page) => {
+      const elements = await readElements(page, opts.root);
+      const props = new NameRegistry();
+      const methods = new NameRegistry();
+      const seen = new Set<string>();
+      const members: PageObjectMember[] = [];
+      let skipped = 0;
 
-    for (const el of elements) {
-      const picked = await pickLocator(page, el);
-      if (!picked) { skipped++; continue; }
-      if (seen.has(picked.candidate.code)) continue;
-      seen.add(picked.candidate.code);
+      for (const el of elements) {
+        const picked = await pickLocator(page, el);
+        if (!picked) {
+          skipped++;
+          continue;
+        }
+        if (seen.has(picked.candidate.code)) continue;
+        seen.add(picked.candidate.code);
 
-      const prop = props.unique(propertyName(el));
-      const kind = actionKind(el);
-      members.push({
-        prop,
-        locatorCode: picked.candidate.code,
-        unique: picked.unique,
-        role: el.role,
-        label: el.name || el.label || el.placeholder || el.text,
-        fingerprint: fingerprintOf(el),
-        action: kind ? { kind, name: methods.unique(actionName(kind, prop)) } : null,
-      });
-    }
-    return { members, skipped };
-  }, { headed: opts.headed, authFile: opts.authFile, timeout: opts.timeout, failOnRedirect: opts.failOnRedirect, browser: opts.browser });
+        const prop = props.unique(propertyName(el));
+        const kind = actionKind(el);
+        members.push({
+          prop,
+          locatorCode: picked.candidate.code,
+          unique: picked.unique,
+          role: el.role,
+          label: el.name || el.label || el.placeholder || el.text,
+          fingerprint: fingerprintOf(el),
+          action: kind ? { kind, name: methods.unique(actionName(kind, prop)) } : null,
+        });
+      }
+      return { members, skipped };
+    },
+    {
+      headed: opts.headed,
+      authFile: opts.authFile,
+      timeout: opts.timeout,
+      failOnRedirect: opts.failOnRedirect,
+      browser: opts.browser,
+    },
+  );
 
   // Optional AI refinement, after the browser is closed
   let flows: Flow[] = [];
@@ -92,7 +109,6 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     flows = r.flows;
     aiRenamed = r.renamed;
     warnings.push(...r.warnings);
-
   }
   // Keep previous names for elements that are clearly the same
   let stableNames = 0;
@@ -112,7 +128,6 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     warnings,
     members,
     flowList: flows,
-    stableNames
+    stableNames,
   };
-
 }

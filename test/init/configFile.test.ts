@@ -25,7 +25,12 @@ describe("parsePages", () => {
 
 describe("buildUiConfig", () => {
   it("puts the login page first without a session, and the rest behind login", () => {
-    const cfg = buildUiConfig({ baseUrl: "https://app.example.com/", loginPath: "/login", pages: ["/dashboard", "/login"], ai: false });
+    const cfg = buildUiConfig({
+      baseUrl: "https://app.example.com/",
+      loginPath: "/login",
+      pages: ["/dashboard", "/login"],
+      ai: false,
+    });
     expect(cfg).toEqual({
       baseUrl: "https://app.example.com",
       auth: ".autokit/auth.json",
@@ -45,7 +50,10 @@ describe("buildUiConfig", () => {
     const dir = join("test", ".tmp", "init");
     mkdirSync(dir, { recursive: true });
     const file = join(dir, "autokit.ui.json");
-    writeFileSync(file, JSON.stringify(buildUiConfig({ baseUrl: "https://x.com", loginPath: "/login", pages: ["/", "/a/b"], ai: true })));
+    writeFileSync(
+      file,
+      JSON.stringify(buildUiConfig({ baseUrl: "https://x.com", loginPath: "/login", pages: ["/", "/a/b"], ai: true })),
+    );
     const pages = await loadUiConfig(file);
     expect(pages.map((p) => p.name)).toEqual(["LoginPage", "HomePage", "ABPage"]);
     rmSync(dir, { recursive: true, force: true });

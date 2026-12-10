@@ -7,15 +7,14 @@ export interface Owner {
 }
 
 export interface BrokenLocator {
-  locator: string;                  // as Playwright printed it
+  locator: string; // as Playwright printed it
   issue: "not-found" | "ambiguous";
-  owners: Owner[];                  // page object properties using this locator
+  owners: Owner[]; // page object properties using this locator
   tests: { title: string; file: string }[];
 }
 
 // Same quotes and spacing, so Playwright's output matches our generated code
-export const normalizeLocator = (s: string) =>
-  s.replace(/\\"/g, '"').replace(/'/g, '"').replace(/\s+/g, " ").trim();
+export const normalizeLocator = (s: string) => s.replace(/\\"/g, '"').replace(/'/g, '"').replace(/\s+/g, " ").trim();
 
 export function findBrokenLocators(run: RunRecord, fp: FingerprintFile): BrokenLocator[] {
   // Index every generated locator, since one locator can belong to several pages
@@ -35,7 +34,11 @@ export function findBrokenLocators(run: RunRecord, fp: FingerprintFile): BrokenL
     let owners = index.get(norm);
     if (!owners) {
       // e.g. the test called .first() on a page object locator
-      for (const [key, o] of index) if (norm.startsWith(key)) { owners = o; break; }
+      for (const [key, o] of index)
+        if (norm.startsWith(key)) {
+          owners = o;
+          break;
+        }
     }
 
     const entry = broken.get(norm) ?? { locator: t.locator, issue: t.locatorIssue, owners: owners ?? [], tests: [] };

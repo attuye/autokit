@@ -6,7 +6,11 @@ export interface InitAnswers {
 }
 
 const pascal = (s: string) =>
-  s.split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join("");
+  s
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase())
+    .join("");
 
 export const normalizePath = (p: string) => {
   const t = p.trim();
@@ -25,7 +29,11 @@ export function nameFromPath(path: string): string {
 }
 
 export function parsePages(input: string): string[] {
-  const paths = input.split(",").map((p) => p.trim()).filter(Boolean).map(normalizePath);
+  const paths = input
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(normalizePath);
   return [...new Set(paths)];
 }
 

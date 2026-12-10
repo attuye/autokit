@@ -23,7 +23,7 @@ function renderSpec(o: PageOutcome): string {
     `test.describe(${JSON.stringify(cls)}, () => {`,
     `  test.beforeEach(async ({ ${fx} }) => {`,
     `    await ${fx}.goto();`,
-    `  });`
+    `  });`,
   );
 
   // Smoke test: key elements are visible
@@ -34,7 +34,12 @@ function renderSpec(o: PageOutcome): string {
     if (rest > 0) out.push(`    // ${rest} more element(s) not checked here; add the ones that matter`);
     out.push(`  });`);
   } else {
-    out.push(``, `  test("loads", async ({ ${fx} }) => {`, `    await expect(${fx}.page).toHaveURL(${JSON.stringify(o.page.url)});`, `  });`);
+    out.push(
+      ``,
+      `  test("loads", async ({ ${fx} }) => {`,
+      `    await expect(${fx}.page).toHaveURL(${JSON.stringify(o.page.url)});`,
+      `  });`,
+    );
   }
 
   // One test per detected flow
@@ -45,7 +50,7 @@ function renderSpec(o: PageOutcome): string {
     if (vars.length) {
       out.push(
         `    test.skip(${vars.map((v) => `!${v.p}`).join(" || ")}, ${JSON.stringify(`Set ${vars.map((v) => v.env).join(", ")} in your environment`)});`,
-        ``
+        ``,
       );
     }
     out.push(
@@ -53,7 +58,7 @@ function renderSpec(o: PageOutcome): string {
       ``,
       `    // TODO: assert the expected outcome. AutoKit can't know it, for example:`,
       `    // await expect(page).toHaveURL(/dashboard/);`,
-      `  });`
+      `  });`,
     );
   }
 

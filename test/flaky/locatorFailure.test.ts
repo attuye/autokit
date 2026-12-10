@@ -25,7 +25,8 @@ describe("locatorFailure", () => {
   });
 
   it("detects an action timeout", () => {
-    const msg = "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator('#username')";
+    const msg =
+      "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n  - waiting for locator('#username')";
     expect(locatorFailure(msg)?.issue).toBe("not-found");
   });
 

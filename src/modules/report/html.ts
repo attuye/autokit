@@ -2,7 +2,17 @@ import type { Finding } from "../analyze/patterns.js";
 import type { TestStats } from "../flaky/analyze.js";
 import type { TestRecord } from "../flaky/reporter.js";
 import { formatMs, type SlowTest } from "../flaky/slow.js";
-import { AREAS, AREA_LABEL, type Area, type FailureGroupView, type FullReport, type PerfReport, type PerfScenarioView, type ReportData, type RunSummary } from "./data.js";
+import {
+  AREAS,
+  AREA_LABEL,
+  type Area,
+  type FailureGroupView,
+  type FullReport,
+  type PerfReport,
+  type PerfScenarioView,
+  type ReportData,
+  type RunSummary,
+} from "./data.js";
 import { groupPerfFailures, type PerfFailureGroup, type PerfSummary } from "../perf/results.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -136,7 +146,9 @@ function donut(rate: number): string {
 }
 
 function historyChart(history: RunSummary[]): string {
-  const W = 12, GAP = 5, H = 64;
+  const W = 12,
+    GAP = 5,
+    H = 64;
   const max = Math.max(...history.map((r) => r.total), 1);
   const bars = history.map((r, i) => {
     const x = i * (W + GAP);
@@ -165,9 +177,10 @@ function findingCard(f: Finding, area?: Area): string {
 
 function failureGroup(g: FailureGroupView): string {
   const list = g.tests.map((t) => `<li>${esc(t.title)} <span class="muted">· ${esc(t.file)}</span></li>`).join("");
-  const tests = g.tests.length > 5
-    ? `<details><summary>${g.tests.length} tests</summary><ul class="plain">${list}</ul></details>`
-    : `<ul class="plain">${list}</ul>`;
+  const tests =
+    g.tests.length > 5
+      ? `<details><summary>${g.tests.length} tests</summary><ul class="plain">${list}</ul></details>`
+      : `<ul class="plain">${list}</ul>`;
   return `<div class="group"><div class="group-head"><span class="tag fail">${g.tests.length} test${g.tests.length > 1 ? "s" : ""}</span><strong>${esc(g.label)}</strong>${g.file ? `<span class="muted">${esc(g.file)}</span>` : ""}</div>${g.error ? `<pre>${esc(g.error)}</pre>` : ""}${tests}</div>`;
 }
 
@@ -195,7 +208,8 @@ function testRow(t: TestRecord): string {
 
 // ---------- performance ----------
 
-const ms = (n?: number) => (n === undefined ? "–" : n < 10 ? `${n.toFixed(1)}ms` : n < 1000 ? `${Math.round(n)}ms` : `${(n / 1000).toFixed(2)}s`);
+const ms = (n?: number) =>
+  n === undefined ? "–" : n < 10 ? `${n.toFixed(1)}ms` : n < 1000 ? `${Math.round(n)}ms` : `${(n / 1000).toFixed(2)}s`;
 const pctRate = (n: number) => `${(n * 100).toFixed(n > 0 && n < 0.01 ? 2 : 1)}%`;
 
 const PERF_STATUS: Record<PerfSummary["status"], { cls: string; text: string }> = {
@@ -211,7 +225,9 @@ function thresholdValue(t: PerfSummary["thresholds"][number]): string {
 
 function perfFailureGroup(g: PerfFailureGroup): string {
   const n = g.checks.length;
-  const list = g.checks.map((c) => `<li>${esc(c.name)} <span class="muted">· ${c.fails} of ${c.passes + c.fails} failed</span></li>`).join("");
+  const list = g.checks
+    .map((c) => `<li>${esc(c.name)} <span class="muted">· ${c.fails} of ${c.passes + c.fails} failed</span></li>`)
+    .join("");
   const response = g.message
     ? `<pre>${esc(g.message)}</pre>`
     : `<div class="muted">The response wasn't captured: run the script with <code>autokit perf</code> to see what the API returned.</div>`;
@@ -219,7 +235,9 @@ function perfFailureGroup(g: PerfFailureGroup): string {
 }
 
 function p95Chart(v: PerfScenarioView): string {
-  const W = 12, GAP = 5, H = 64;
+  const W = 12,
+    GAP = 5,
+    H = 64;
   const budget = v.latest.thresholds.find((t) => t.metric === "http_req_duration" && /^p\(95\)\s*</.test(t.expr));
   const limit = budget ? Number(budget.expr.split("<")[1]) : NaN;
   const max = Math.max(...v.history.map((h) => h.latency.p95 ?? 0), Number.isFinite(limit) ? limit : 0, 1);
@@ -240,16 +258,25 @@ function perfCard(v: PerfScenarioView): string {
   const s = v.latest;
   const st = PERF_STATUS[s.status];
   const totalChecks = s.checks.passes + s.checks.fails;
-  const mini = (l: string, val: string, cls = "") => `<div class="mini"><div class="l">${l}</div><div class="v ${cls}">${esc(val)}</div></div>`;
+  const mini = (l: string, val: string, cls = "") =>
+    `<div class="mini"><div class="l">${l}</div><div class="v ${cls}">${esc(val)}</div></div>`;
 
   const thresholds = s.thresholds.length
-    ? `<ul class="thr">${s.thresholds.map((t) =>
-      `<li><span class="pill ${t.ok ? "pass" : "fail"}">${t.ok ? "✓" : "✗"}</span><code>${esc(t.metric)}</code>${esc(t.expr)}${t.actual !== undefined ? `<span class="muted">· actual ${esc(thresholdValue(t))}</span>` : ""}</li>`).join("")}</ul>`
+    ? `<ul class="thr">${s.thresholds
+        .map(
+          (t) =>
+            `<li><span class="pill ${t.ok ? "pass" : "fail"}">${t.ok ? "✓" : "✗"}</span><code>${esc(t.metric)}</code>${esc(t.expr)}${t.actual !== undefined ? `<span class="muted">· actual ${esc(thresholdValue(t))}</span>` : ""}</li>`,
+        )
+        .join("")}</ul>`
     : `<div class="empty">No thresholds defined.</div>`;
 
   const checks = s.checkList.length
-    ? `<table><thead><tr><th>Check</th><th class="num">Passed</th><th class="num">Failed</th></tr></thead><tbody>${s.checkList.map((c) =>
-      `<tr><td>${esc(c.name)}</td><td class="num">${c.passes}</td><td class="num"${c.fails ? ' style="color:var(--fail)"' : ""}>${c.fails}</td></tr>`).join("")}</tbody></table>`
+    ? `<table><thead><tr><th>Check</th><th class="num">Passed</th><th class="num">Failed</th></tr></thead><tbody>${s.checkList
+        .map(
+          (c) =>
+            `<tr><td>${esc(c.name)}</td><td class="num">${c.passes}</td><td class="num"${c.fails ? ' style="color:var(--fail)"' : ""}>${c.fails}</td></tr>`,
+        )
+        .join("")}</tbody></table>`
     : `<div class="empty">No checks in this scenario.</div>`;
 
   return `<section class="card">
@@ -278,10 +305,16 @@ function perfPanel(p: PerfReport | undefined): string {
 }
 
 function perfOverviewCard(p: PerfReport | undefined): string {
-  if (!p) return `<a class="area-card" href="#perf"><div class="l">Performance</div><div class="empty">No k6 results recorded yet.</div></a>`;
+  if (!p)
+    return `<a class="area-card" href="#perf"><div class="l">Performance</div><div class="empty">No k6 results recorded yet.</div></a>`;
   const st = p.failed ? PERF_STATUS.fail : p.warned ? PERF_STATUS.warn : PERF_STATUS.pass;
-  const rows = p.scenarios.slice(0, 4).map((v) =>
-    `<div class="perf-row"><span class="pill ${PERF_STATUS[v.latest.status].cls}">${v.latest.status === "pass" ? "✓" : "✗"}</span>${esc(v.latest.scenario)}<span class="muted">${esc(v.latest.profile ?? "")} · p95 ${esc(ms(v.latest.latency.p95))}</span></div>`).join("");
+  const rows = p.scenarios
+    .slice(0, 4)
+    .map(
+      (v) =>
+        `<div class="perf-row"><span class="pill ${PERF_STATUS[v.latest.status].cls}">${v.latest.status === "pass" ? "✓" : "✗"}</span>${esc(v.latest.scenario)}<span class="muted">${esc(v.latest.profile ?? "")} · p95 ${esc(ms(v.latest.latency.p95))}</span></div>`,
+    )
+    .join("");
   const more = p.scenarios.length > 4 ? ` · ${p.scenarios.length} scenarios` : "";
   return `<a class="area-card" href="#perf">
     <div class="area-top"><div class="l">Performance</div><span class="badge ${st.cls}">${st.text}</span></div>
@@ -292,14 +325,18 @@ function perfOverviewCard(p: PerfReport | undefined): string {
 }
 
 function perfAttention(p: PerfReport | undefined): string[] {
-    return (p?.scenarios ?? []).filter((v) => v.latest.status !== "pass").map((v) => {
-        const s = v.latest;
-        const failed = s.thresholds.filter((t) => !t.ok);
-        const evidence = failed.length
-            ? failed.map((t) => `${t.metric} ${t.expr}${t.actual !== undefined ? ` (actual ${thresholdValue(t)})` : ""}`).join(", ")
-            : `${s.checks.fails} of ${s.checks.passes + s.checks.fails} checks failed`;
-        const first = groupPerfFailures(s.failures)[0];
-        return `<div class="finding ${s.status === "fail" ? "high" : "medium"}"><div class="t"><span class="tag">Performance</span> ${esc(s.scenario)}${s.profile ? ` (${esc(s.profile)})` : ""}: ${s.status === "fail" ? "thresholds failed" : "checks failed"}</div><div class="muted">${esc(evidence)}</div>${first?.message ? `<pre>${esc(first.message)}</pre>` : ""}</div>`;
+  return (p?.scenarios ?? [])
+    .filter((v) => v.latest.status !== "pass")
+    .map((v) => {
+      const s = v.latest;
+      const failed = s.thresholds.filter((t) => !t.ok);
+      const evidence = failed.length
+        ? failed
+            .map((t) => `${t.metric} ${t.expr}${t.actual !== undefined ? ` (actual ${thresholdValue(t)})` : ""}`)
+            .join(", ")
+        : `${s.checks.fails} of ${s.checks.passes + s.checks.fails} checks failed`;
+      const first = groupPerfFailures(s.failures)[0];
+      return `<div class="finding ${s.status === "fail" ? "high" : "medium"}"><div class="t"><span class="tag">Performance</span> ${esc(s.scenario)}${s.profile ? ` (${esc(s.profile)})` : ""}: ${s.status === "fail" ? "thresholds failed" : "checks failed"}</div><div class="muted">${esc(evidence)}</div>${first?.message ? `<pre>${esc(first.message)}</pre>` : ""}</div>`;
     });
 }
 
@@ -378,7 +415,11 @@ const SCRIPT = `
 // ---------- panels ----------
 
 function runStatus(r: { failed: number; flaky: number }) {
-  return r.failed ? { cls: "fail", text: "Failed" } : r.flaky ? { cls: "flaky", text: "Passed with flaky tests" } : { cls: "pass", text: "Passed" };
+  return r.failed
+    ? { cls: "fail", text: "Failed" }
+    : r.flaky
+      ? { cls: "flaky", text: "Passed with flaky tests" }
+      : { cls: "pass", text: "Passed" };
 }
 
 function areaPanel(area: Area, d: ReportData | undefined): string {
@@ -392,7 +433,8 @@ function areaPanel(area: Area, d: ReportData | undefined): string {
     `<button class="chip${f === "all" ? " active" : ""}" data-filter="${f}">${name} <span class="muted">${n}</span></button>`;
 
   const analysis = d.findings.length
-    ? d.findings.map((f) => findingCard(f)).join("") + (r.failed ? `<div class="muted">${d.unexplained} failure(s) not explained by a pattern</div>` : "")
+    ? d.findings.map((f) => findingCard(f)).join("") +
+      (r.failed ? `<div class="muted">${d.unexplained} failure(s) not explained by a pattern</div>` : "")
     : `<div class="empty">${r.failed ? "No pattern found: look at the failures below individually." : "No failures in this run."}</div>`;
 
   return `
@@ -411,8 +453,12 @@ function areaPanel(area: Area, d: ReportData | undefined): string {
     <div class="kpi"><div class="l">Test time</div><div class="v">${esc(formatMs(r.testTimeMs))}</div></div>
   </section>
 
-  ${d.history.length > 1 ? `<section class="card"><h2>Last ${d.history.length} ${label} runs</h2>${historyChart(d.history)}
-    <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--flaky)"></i>flaky</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--skip)"></i>skipped</span></div></section>` : ""}
+  ${
+    d.history.length > 1
+      ? `<section class="card"><h2>Last ${d.history.length} ${label} runs</h2>${historyChart(d.history)}
+    <div class="legend"><span><i style="background:var(--pass)"></i>passed</span><span><i style="background:var(--flaky)"></i>flaky</span><span><i style="background:var(--fail)"></i>failed</span><span><i style="background:var(--skip)"></i>skipped</span></div></section>`
+      : ""
+  }
 
   <section class="card"><h2>Analysis</h2>${analysis}</section>
 
@@ -440,7 +486,8 @@ function areaPanel(area: Area, d: ReportData | undefined): string {
 
 function areaCard(area: Area, d: ReportData | undefined): string {
   const label = AREA_LABEL[area];
-  if (!d) return `<a class="area-card" href="#${area}"><div class="l">${label} tests</div><div class="empty">No ${label} tests recorded yet.</div></a>`;
+  if (!d)
+    return `<a class="area-card" href="#${area}"><div class="l">${label} tests</div><div class="empty">No ${label} tests recorded yet.</div></a>`;
   const r = d.run;
   const s = runStatus(r);
   return `<a class="area-card" href="#${area}">
@@ -458,10 +505,12 @@ function overviewPanel(f: FullReport): string {
   const items = [
     ...AREAS.flatMap((a) => {
       const d = f[a];
-      return d ? [
-        ...d.findings.filter((x) => x.severity === "high" || x.severity === "medium").map((x) => findingCard(x, a)),
-        ...d.failing.map((s) => failingRow(s, a)),
-      ] : [];
+      return d
+        ? [
+            ...d.findings.filter((x) => x.severity === "high" || x.severity === "medium").map((x) => findingCard(x, a)),
+            ...d.failing.map((s) => failingRow(s, a)),
+          ]
+        : [];
     }),
     ...perfAttention(f.perf),
   ];
@@ -476,10 +525,14 @@ export function renderReport(f: FullReport): string {
   const latest = AREAS.map((a) => f[a]?.run).filter((r): r is RunSummary => !!r);
   const failed = latest.reduce((n, r) => n + r.failed, 0) + (f.perf?.failed ?? 0);
   const warned = latest.reduce((n, r) => n + r.flaky, 0) + (f.perf?.warned ?? 0);
-  const overall = !latest.length && !f.perf ? { cls: "flaky", text: "No results recorded" }
-    : failed ? { cls: "fail", text: "Failed" }
-      : warned ? { cls: "flaky", text: "Passed with warnings" }
-        : { cls: "pass", text: "Passed" };
+  const overall =
+    !latest.length && !f.perf
+      ? { cls: "flaky", text: "No results recorded" }
+      : failed
+        ? { cls: "fail", text: "Failed" }
+        : warned
+          ? { cls: "flaky", text: "Passed with warnings" }
+          : { cls: "pass", text: "Passed" };
   const tab = (id: string, label: string, failCount = 0) =>
     `<a class="tab" href="#${id}" data-tab="${id}" role="tab">${label}${failCount ? `<span class="tab-n">${failCount}</span>` : ""}</a>`;
 

@@ -36,13 +36,29 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 
 ## Installation
 
-> AutoKit isn't published to npm yet. Install it locally:
+In your Playwright project:
+
+```bash
+npm i -D @attuye/autokit
+npx playwright install chromium
+```
+
+Run commands with `npx autokit <command>`, or install it globally with `npm i -g @attuye/autokit` to use `autokit` in any folder.
+
+**Requirements:** Node.js 20+, and `@playwright/test` in your project. Optional extras:
+
+- [Ollama](https://ollama.com), for `--ai`
+- [k6](https://grafana.com/docs/k6/) v1.0+, for running `gen-k6` scripts and `autokit perf`
+- `ajv` and `ajv-formats` in your project, for `gen-api` schema validation
+
+### From source
+
+To try unreleased changes or work on AutoKit itself:
 
 ```bash
 git clone https://github.com/attuye/autokit.git
 cd autokit
 npm install
-npx playwright install chromium
 npm run build
 ```
 
@@ -52,15 +68,7 @@ Then, in your Playwright project:
 npm i -D path/to/autokit
 ```
 
-This adds a `file:` dependency, which keeps working across future `npm install` runs. After changing AutoKit, run `npm run build` in the autokit folder and the project picks up the new version.
-
-To use the `autokit` command directly in any folder, run `npm link` once in the autokit folder. Otherwise, use `npx autokit ...` inside your project.
-
-**Requirements:** Node.js 20+, and `@playwright/test` in your project. Optional extras:
-
-- [Ollama](https://ollama.com), for `--ai`
-- [k6](https://grafana.com/docs/k6/) v1.0+, for running `gen-k6` scripts and `autokit perf`
-- `ajv` and `ajv-formats` in your project, for `gen-api` schema validation
+This adds a `file:` dependency, which keeps working across future `npm install` runs. After changing AutoKit, run `npm run build` in the autokit folder and the project picks up the new version. To use the `autokit` command in any folder, run `npm link` once in the autokit folder.
 
 ---
 
@@ -600,8 +608,8 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] Run analysis (`analyze`)
 - [x] HTML report with UI, API and Performance tabs
 - [x] k6 results and failing responses in the report (`perf`)
-- [ ] Load OpenAPI specs from local URLs reliably, and keep the port in relative server URLs
-- [ ] Publish to npm
+- [x] Load OpenAPI specs from local URLs reliably, and keep the port in relative server URLs
+- [x] Publish to npm
 
 ---
 

@@ -41,3 +41,5 @@ jobs:
         run: npm test
       - name: Knip
         run: npm run knip
+      - name: Format
+        run: npm run format:check

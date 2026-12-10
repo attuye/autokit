@@ -1,0 +1,7 @@
+dist
+coverage
+generated
+test/.tmp
+test/fixtures
+.autokit
+package-lock.json

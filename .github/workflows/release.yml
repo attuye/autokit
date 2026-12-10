@@ -1,0 +1,51 @@
+name: Release
+
+# Runs when you push a version tag, e.g. v0.1.1 (created by "npm version")
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the GitHub release
+  id-token: write # trusted publishing: lets npm verify this workflow
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    environment: npm
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # No registry-url here: it would set NODE_AUTH_TOKEN, which blocks trusted publishing
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Use the latest npm (trusted publishing needs 11.5.1+)
+        run: npm install -g npm@latest
+
+      - name: Install
+        run: npm ci
+
+      - name: Check the tag matches package.json
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json ($VERSION)"
+            exit 1
+          fi
+
+      - name: Smoke test the package
+        run: npm run smoke
+
+      # prepack builds and prepublishOnly runs the tests; provenance is added automatically
+      - name: Publish
+        run: npm publish
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "See [CHANGELOG.md](https://github.com/attuye/autokit/blob/main/CHANGELOG.md) for what changed."

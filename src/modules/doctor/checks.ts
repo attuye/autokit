@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, relative } from "node:path";
 
 export type Level = "ok" | "warn" | "fail" | "info";
 
@@ -273,4 +273,4 @@ export function checkApiBaseUrls(cwd: string): CheckResult[] {
     return results;
 }
 
-export { resolve };
+export {  };

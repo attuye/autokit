@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { withPage } from "../../core/browser.js";
-import { readElements, type RawElement } from "../../core/domReader.js";
+import { readElements } from "../../core/domReader.js";
 import { type Fingerprint, fingerprintToRaw } from "../../core/fingerprint.js";
 import { buildCandidates, pickLocator } from "../../core/locators.js";
 import type { FingerprintFile } from "../ui/fingerprints.js";

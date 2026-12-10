@@ -102,7 +102,7 @@ export function areaOf(t: Pick<TestRecord, "project" | "file">): Area | undefine
 }
 
 /** The same run, keeping only one area's tests. */
-export function runForArea(run: RunRecord, area: Area): RunRecord {
+function runForArea(run: RunRecord, area: Area): RunRecord {
     return { ...run, tests: run.tests.filter((t) => areaOf(t) === area) };
 }
 

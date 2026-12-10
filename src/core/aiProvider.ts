@@ -6,7 +6,7 @@ export interface AIProvider {
   generate(prompt: string, opts?: GenerateOpts): Promise<string>;
 }
 
-export class OllamaProvider implements AIProvider {
+class OllamaProvider implements AIProvider {
   constructor(
     private model = process.env.AUTOKIT_MODEL ?? "qwen3:8b",
     private baseUrl = process.env.OLLAMA_URL ?? "http://localhost:11434"

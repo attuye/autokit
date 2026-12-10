@@ -122,7 +122,7 @@ export function latestPerScenario(records: PerfRecord[]): PerfRecord[] {
     return [...latest.values()].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
 }
 
-export function perfCause(message?: string): string {
+function perfCause(message?: string): string {
     if (!message) return "check failed";
     if (message.includes("no response:")) return "no response from the server";
     if (/\(expected \d{3}\)/.test(message)) return "unexpected HTTP status";

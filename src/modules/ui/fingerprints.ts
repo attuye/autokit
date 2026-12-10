@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Fingerprint } from "../../core/fingerprint.js";
-import type { PageOutcome, UiFile } from "./generateUi.js";
+import type { PageOutcome } from "./generateUi.js";
+import type { OutputFile } from "../../core/writeOutputs.js";
 
 export interface ElementRecord {
   locator: string;
@@ -32,7 +33,7 @@ export async function readFingerprints(file: string): Promise<FingerprintFile | 
 }
 
 // Pages scanned now get fresh records; pages not scanned (or failed) keep theirs; pages removed from the config are dropped
-export function buildFingerprints(outcomes: PageOutcome[], existing: FingerprintFile | undefined, configPages: string[]): UiFile {
+export function buildFingerprints(outcomes: PageOutcome[], existing: FingerprintFile | undefined, configPages: string[]): OutputFile {
   const now = new Date().toISOString();
   const byName = new Map(outcomes.map((o) => [o.page.name, o]));
   const pages: Record<string, PageRecord> = {};

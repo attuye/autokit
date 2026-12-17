@@ -99,6 +99,7 @@ autokit init
 ```
 
 - Creates `autokit.ui.json`. It can be filled from a list of pages, or later by `crawl`.
+- If the app has a login, asks which pages need it: `all` (the default), `none`, or a list such as `/secure,/admin`. With `--yes`, use `--auth-pages`.
 - Adds the AutoKit reporter to `playwright.config`.
 - Makes sure retries are on, because flaky detection needs them.
 - Adds `.autokit/` to `.gitignore`.
@@ -238,9 +239,10 @@ tests/ui/
 
 - **Fixtures**: tests receive ready-made page objects (`async ({ loginPage }) => ...`).
 - **Starter specs**: a visibility smoke test per page, plus a test per detected flow. Credentials come from env vars (`LOGIN_USERNAME`), and the test is skipped if they're missing. Protected pages use the saved session automatically.
-- **Stable names**: elements that match their previous fingerprint keep their previous property names, so regenerating never breaks your specs. Use `--fresh-names` to opt out.
+- **Stable names**: elements that match their previous fingerprint keep their previous property names, even when AI suggests better ones, so regenerating rarely breaks your specs. Use `--fresh-names` to accept new names.
+- **Kept specs are checked**: specs are never overwritten, so `gen-ui` warns when a kept spec uses a name the new page object no longer has, or when its `storageState` line no longer matches the page's `auth` setting.
+- **Auth**: when `auth` is set at the top, every page uses it unless it says `"auth": false`. Without a top-level `auth`, only pages with `"auth": true` use the session. Session paths are resolved relative to the config file.
 - **Safe batches**: redirects (an expired session), HTTP errors and empty pages fail that page with ✖ instead of generating a page object for the wrong page. Its previous fingerprints are kept.
-- **Auth by default**: when `auth` is set at the top, every page uses it unless it says `"auth": false`. Session paths are resolved relative to the config file.
 - **Partial runs**: `--only` and `--new` limit a run to some pages, so a big config doesn't rescan everything.
 
 | Option                | Description                                |

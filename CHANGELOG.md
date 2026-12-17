@@ -6,6 +6,23 @@ While AutoKit is in 0.x, a minor version (0.1 → 0.2) may include breaking chan
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
+### Added
+
+- `init` asks which pages need login (`all` by default, `none`, or a list of paths); `--auth-pages` does the same with `--yes`. Pages in a list get `"auth": true` instead of every other page needing `"auth": false`.
+- `doctor` checks that `@types/node` is installed in TypeScript projects (without it, editors show "Cannot find name 'process'").
+- `gen-ui` warns when a kept spec no longer matches the regenerated page object: names it uses that no longer exist, or a `storageState` line that disagrees with the page's `auth` setting.
+- New failure category, "spec uses a name its page object no longer has", for errors like `toBeVisible can be only used with Locator object, was called with undefined`.
+
+### Fixed
+
+- `doctor` treated `retries: process.env.CI ? 2 : 0` as fine; it now warns that local runs have no retries, and suggests `process.env.CI ? 2 : 1`.
+- `doctor` printed the "Project files" section twice, and its install hints pointed at a local folder instead of `@attuye/autokit`.
+- The generated API client printed "…_BASE_URL is not set" once per Playwright worker, and again after every failed test; it now prints once per run.
+- The AI summary in `gen-ui` and `gen-po` counted renames that stable names had undone. It now counts only renames that are in the page object, and says how many suggestions kept their previous names.
+- "1 elements" is now "1 element" in `gen-ui`, `gen-po` and `crawl`.
+
 ## [0.1.0] - 2026-12-11
 
 First public release.
@@ -19,5 +36,6 @@ First public release.
 - **Results:** a Playwright reporter that records every run; `flaky` and `slow` analyze the history; `analyze` explains a run (environment problems, regressions, shared causes); `heal` proposes fixes for locators broken by UI changes, with optional AI tie-breaking.
 - **Report:** `report` creates a self-contained HTML report with Overview, UI, API and Performance tabs.
 
-[Unreleased]: https://github.com/attuye/autokit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/attuye/autokit/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/attuye/autokit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/attuye/autokit/releases/tag/v0.1.0

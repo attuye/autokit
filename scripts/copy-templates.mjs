@@ -10,5 +10,6 @@ const to = join(root, "dist", "templates");
 
 if (!existsSync(from)) throw new Error(`No templates folder at ${from}`);
 rmSync(to, { recursive: true, force: true });
-cpSync(from, to, { recursive: true });
+// templates/tsconfig.json is only for editing and type-checking the templates in this repo
+cpSync(from, to, { recursive: true, filter: (src) => src !== join(from, "tsconfig.json") });
 console.log(`✔ templates → ${to}`);

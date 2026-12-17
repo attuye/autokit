@@ -2,6 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["templates/platform/packages/*/src/index.ts"],
   "project": ["src/**/*.ts", "test/**/*.ts", "templates/**/*.ts"],
+  "paths": {
+    "@scope/*": ["templates/platform/packages/*/src/index.ts"]
+  },
   "ignoreDependencies": ["@types/k6", "ajv", "ajv-formats"],
   "ignoreBinaries": ["k6"],
   "ignoreExportsUsedInFile": {

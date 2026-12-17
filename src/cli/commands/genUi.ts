@@ -29,7 +29,7 @@ export function registerGenUi(program: Command): void {
         const { loadUiConfig } = await import("../../modules/ui/config.js");
         const { generateUi } = await import("../../modules/ui/generateUi.js");
         const { generateFixtures } = await import("../../modules/ui/fixturesGen.js");
-        const { generateSpecs } = await import("../../modules/ui/specGen.js");
+        const { generateSpecs, staleAuthWarnings } = await import("../../modules/ui/specGen.js");
         const { buildFingerprints, readFingerprints, FINGERPRINTS_PATH } =
           await import("../../modules/ui/fingerprints.js");
         const { writeOutputs } = await import("../../core/writeOutputs.js");
@@ -79,7 +79,9 @@ export function registerGenUi(program: Command): void {
           ),
         );
 
+        const stale = opts.force ? [] : staleAuthWarnings(outcomes, opts.out); // before --force would rewrite them
         await writeOutputs(files, opts.out, { force: opts.force });
+        for (const w of stale) console.error(`    ⚠ ${w}`);
 
         // 4. Summary
         console.error("");

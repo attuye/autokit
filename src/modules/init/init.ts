@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { CONFIG_NAMES } from "../doctor/checks.js";
-import { buildUiConfig, normalizePath, parsePages } from "./configFile.js";
+import { buildUiConfig, normalizePath, parseAuthPages, parsePages } from "./configFile.js";
 import { addReporter, ensureGitignore, ensureRetries } from "./editors.js";
 
 export interface InitOptions {
@@ -12,6 +12,7 @@ export interface InitOptions {
   baseUrl?: string;
   pages?: string;
   loginPath?: string;
+  authPages?: string;
   ai?: boolean;
 }
 
@@ -41,12 +42,15 @@ export async function runInit(opts: InitOptions): Promise<void> {
       ? normalizePath(opts.loginPath ?? (await ask("Login page path", "/login")))
       : undefined;
     const pages = parsePages(opts.pages ?? (await ask("Pages to scan, comma-separated", "/")));
+    const authPages = loginPath
+      ? parseAuthPages(opts.authPages ?? (await ask("Which of these pages need login? all, none, or paths", "all")))
+      : undefined;
     const ai = opts.ai ?? (!opts.yes && (await confirm("Use local AI (Ollama) for better names and flows?", false)));
     console.log("");
 
     // 2. autokit.ui.json
     const cfgPath = join(opts.cwd, "autokit.ui.json");
-    const config = buildUiConfig({ baseUrl, loginPath, pages, ai });
+    const config = buildUiConfig({ baseUrl, loginPath, pages, authPages, ai });
     if (
       existsSync(cfgPath) &&
       !opts.force &&

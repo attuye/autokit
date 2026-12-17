@@ -8,6 +8,7 @@ export function registerInit(program: Command): void {
     .option("--base-url <url>", "base URL of the app under test")
     .option("--pages <paths>", "comma-separated page paths, e.g. /dashboard,/settings")
     .option("--login-path <path>", "login page path (means the app needs a login)")
+    .option("--auth-pages <paths>", "pages behind login: all (default), none, or comma-separated paths")
     .option("--ai", "use local AI for names and flows")
     .option("--force", "overwrite an existing autokit.ui.json")
     .action(
@@ -16,6 +17,7 @@ export function registerInit(program: Command): void {
         baseUrl?: string;
         pages?: string;
         loginPath?: string;
+        authPages?: string;
         ai?: boolean;
         force?: boolean;
       }) => {

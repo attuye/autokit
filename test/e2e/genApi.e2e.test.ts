@@ -61,6 +61,15 @@ describe("gen-api output", () => {
     expect(typecheck(OUT, { exclude: ["perf"] })).toEqual([]);
   }, 60_000);
 
+  it("warns about a missing base URL only in the main Playwright process", () => {
+    // Playwright sets TEST_WORKER_INDEX in every worker; without this guard each worker repeats the warning
+    const base = read("clients/base.ts");
+    const guard = base.indexOf("if (!process.env.TEST_WORKER_INDEX)");
+    expect(guard).toBeGreaterThan(-1);
+    expect(base.indexOf("console.warn(", guard)).toBeGreaterThan(guard);
+    expect(base.indexOf("throw new Error")).toBeLessThan(guard); // AUTOKIT_REQUIRE_BASE_URL still fails everywhere
+  });
+
   it("turns dashed path params into identifiers and encodes them", () => {
     const client = read("clients/ItemsClient.ts");
     expect(client).toContain("async getItem(itemId: number");

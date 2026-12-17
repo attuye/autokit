@@ -5,6 +5,7 @@ import { refineWithAI } from "./aiRefine.js";
 import { actionName, NameRegistry, propertyName } from "./naming.js";
 import { renderPageObject, type ActionKind, type Flow, type PageObjectMember } from "./template.js";
 import { fingerprintOf } from "../../core/fingerprint.js";
+import { plural } from "../../core/text.js";
 import type { Browser } from "playwright";
 
 export interface GenerateOptions {
@@ -26,7 +27,8 @@ export interface GenerateResult {
   total: number;
   notUnique: number;
   skipped: number;
-  aiRenamed: number;
+  aiRenamed: number; // AI renames that are in the final page object
+  aiOverridden: number; // AI renames undone because the element kept its previous name
   flows: number;
   warnings: string[];
   members: PageObjectMember[];
@@ -52,6 +54,25 @@ export function classNameFromUrl(url: string): string {
     .filter(Boolean);
   const base = parts.map((p) => p[0].toUpperCase() + p.slice(1).toLowerCase()).join("") || "Home";
   return /^\d/.test(base) ? `Page${base}` : `${base}Page`;
+}
+
+// " · AI: 2 renamed (3 suggestions kept previous names; --fresh-names to accept them), 1 flows"
+export function aiSummary(r: Pick<GenerateResult, "aiRenamed" | "aiOverridden" | "flows">): string {
+  const kept = r.aiOverridden
+    ? ` (${r.aiOverridden} ${plural(r.aiOverridden, "suggestion")} kept previous names; --fresh-names to accept them)`
+    : "";
+  return ` · AI: ${r.aiRenamed} renamed${kept}, ${r.flows} ${plural(r.flows, "flow")}`;
+}
+
+// Counts AI renames by what survived stable names, not by what the AI suggested
+export function countAiRenames(
+  members: PageObjectMember[],
+  beforeAi: Map<PageObjectMember, string>,
+  afterAi: Map<PageObjectMember, string>,
+): { aiRenamed: number; aiOverridden: number } {
+  const changed = members.filter((m) => afterAi.get(m) !== beforeAi.get(m));
+  const aiRenamed = changed.filter((m) => m.prop === afterAi.get(m)).length;
+  return { aiRenamed, aiOverridden: changed.length - aiRenamed };
 }
 
 export async function generatePageObject(opts: GenerateOptions): Promise<GenerateResult> {
@@ -102,20 +123,21 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
 
   // Optional AI refinement, after the browser is closed
   let flows: Flow[] = [];
-  let aiRenamed = 0;
   const warnings: string[] = [];
+  const beforeAi = new Map(members.map((m) => [m, m.prop]));
   if (opts.ai && members.length) {
     const r = await refineWithAI(members, { className, url: opts.url });
     flows = r.flows;
-    aiRenamed = r.renamed;
     warnings.push(...r.warnings);
   }
+  const afterAi = new Map(members.map((m) => [m, m.prop]));
   // Keep previous names for elements that are clearly the same
   let stableNames = 0;
   if (opts.previous && members.length) {
     const { applyStableNames } = await import("./stableNames.js");
     stableNames = applyStableNames(members, opts.previous);
   }
+  const { aiRenamed, aiOverridden } = countAiRenames(members, beforeAi, afterAi);
 
   return {
     className,
@@ -124,6 +146,7 @@ export async function generatePageObject(opts: GenerateOptions): Promise<Generat
     notUnique: members.filter((m) => !m.unique).length,
     skipped,
     aiRenamed,
+    aiOverridden,
     flows: flows.length,
     warnings,
     members,

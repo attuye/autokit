@@ -11,7 +11,9 @@ describe("categorize", () => {
     ["Error: expect(received).toBe(expected)", "assertion"],
     ["Something unusual happened", "other"],
     ["HTTP 404 (expected 200): <html>", "http"],
-    ["Error: toBeVisible can be only used with Locator object, was called with undefined", "config"],
+    ["Error: toBeVisible can be only used with Locator object, was called with undefined", "stale-page-object"],
+    ["TypeError: loginPage.signIn is not a function", "stale-page-object"],
+    ["TypeError: Cannot read properties of null (reading 'x')", "config"],
   ])("%s → %s", (error, expected) => {
     expect(categorize(error)).toBe(expected);
   });

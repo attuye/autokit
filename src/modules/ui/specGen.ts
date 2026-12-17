@@ -12,6 +12,37 @@ const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCas
 const envName = (className: string, param: string) =>
   `${snake(className.replace(/Page$/, "")) || "APP"}_${snake(param)}`;
 
+// Specs are never overwritten, so a regenerated page object can lose names a kept spec still uses
+// (an element changed too much to keep its name, --fresh-names, or the AI named a flow differently).
+export function missingNameWarnings(outcomes: PageOutcome[], outDir: string): string[] {
+  const warnings: string[] = [];
+  for (const o of outcomes) {
+    const file = join(outDir, specPath(o.page.name));
+    if (!o.result || !existsSync(file)) continue;
+    const r = o.result;
+    const known = new Set([
+      "page",
+      "goto",
+      ...r.members.map((m) => m.prop),
+      ...r.members.flatMap((m) => (m.action ? [m.action.name] : [])),
+      ...r.flowList.map((f) => f.name),
+    ]);
+    const fx = fixtureName(o.page.name);
+    const used = new Map<string, boolean>(); // name → called as a method
+    for (const m of readFileSync(file, "utf8").matchAll(new RegExp(`\\b${fx}\\.(\\w+)(\\s*\\()?`, "g"))) {
+      used.set(m[1], (used.get(m[1]) ?? false) || !!m[2]);
+    }
+    const missing = [...used].filter(([name]) => !known.has(name)).map(([name, call]) => (call ? `${name}()` : name));
+    if (missing.length) {
+      warnings.push(
+        `${file} uses names ${o.page.name} no longer has: ${missing.join(", ")}\n` +
+          `      Update the spec, or regenerate it with --force.`,
+      );
+    }
+  }
+  return warnings;
+}
+
 // Specs are never overwritten, so a page whose login setting changed keeps its old storageState line.
 // Warn about kept specs that disagree with the config; a commented-out line counts as removed.
 export function staleAuthWarnings(outcomes: PageOutcome[], outDir: string): string[] {

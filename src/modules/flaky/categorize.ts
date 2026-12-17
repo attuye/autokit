@@ -1,10 +1,12 @@
-export type FailureCategory = "timeout" | "assertion" | "http" | "missing-file" | "config" | "network" | "other";
+export type FailureCategory =
+  "timeout" | "assertion" | "http" | "missing-file" | "stale-page-object" | "config" | "network" | "other";
 
 export const CATEGORY_LABEL: Record<FailureCategory, string> = {
   timeout: "timeout",
   assertion: "assertion failed",
   http: "unexpected HTTP status",
   "missing-file": "missing file",
+  "stale-page-object": "spec uses a name its page object no longer has",
   config: "config/code error",
   network: "network error",
   other: "other",
@@ -14,9 +16,11 @@ export const CATEGORY_LABEL: Record<FailureCategory, string> = {
 const RULES: [FailureCategory, RegExp][] = [
   ["missing-file", /ENOENT|no such file or directory/i],
   ["network", /net::ERR_|ECONNREFUSED|ENOTFOUND|ECONNRESET|ETIMEDOUT|socket hang up/i],
+  // A kept spec calls loginPage.oldName after gen-ui renamed or dropped it (before config: it is also a TypeError)
+  ["stale-page-object", /Locator object, was called with undefined|\b\w+Page\.\w+ is not a function/],
   [
     "config",
-    /browserType\.launch|Unsupported .*channel|Executable doesn't exist|Cannot find module|ReferenceError|SyntaxError|TypeError|is not a function|was called with undefined/i,
+    /browserType\.launch|Unsupported .*channel|Executable doesn't exist|Cannot find module|ReferenceError|SyntaxError|TypeError|is not a function/i,
   ],
   ["timeout", /timeout (of )?\d+ms exceeded|TimeoutError/i],
   ["http", /^HTTP \d{3} \(expected \d{3}\)/],

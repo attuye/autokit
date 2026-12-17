@@ -29,7 +29,8 @@ export function registerGenUi(program: Command): void {
         const { loadUiConfig } = await import("../../modules/ui/config.js");
         const { generateUi } = await import("../../modules/ui/generateUi.js");
         const { generateFixtures } = await import("../../modules/ui/fixturesGen.js");
-        const { generateSpecs, staleAuthWarnings } = await import("../../modules/ui/specGen.js");
+        const { generateSpecs, missingNameWarnings, staleAuthWarnings } = await import("../../modules/ui/specGen.js");
+        const { aiSummary } = await import("../../modules/page_objects/generate.js");
         const { buildFingerprints, readFingerprints, FINGERPRINTS_PATH } =
           await import("../../modules/ui/fingerprints.js");
         const { writeOutputs } = await import("../../core/writeOutputs.js");
@@ -79,7 +80,10 @@ export function registerGenUi(program: Command): void {
           ),
         );
 
-        const stale = opts.force ? [] : staleAuthWarnings(outcomes, opts.out); // before --force would rewrite them
+        // Kept specs that no longer match: checked before --force would rewrite them
+        const stale = opts.force
+          ? []
+          : [...staleAuthWarnings(outcomes, opts.out), ...missingNameWarnings(outcomes, opts.out)];
         await writeOutputs(files, opts.out, { force: opts.force });
         for (const w of stale) console.error(`    ⚠ ${w}`);
 
@@ -91,7 +95,7 @@ export function registerGenUi(program: Command): void {
             continue;
           }
           const r = o.result!;
-          const ai = o.page.ai ? ` · AI: ${r.aiRenamed} renamed, ${r.flows} flows` : "";
+          const ai = o.page.ai ? aiSummary(r) : "";
           const keptNames = r.stableNames ? ` · ${r.stableNames} name(s) kept` : "";
 
           console.error(

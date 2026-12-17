@@ -26,7 +26,7 @@ export function registerGenPo(program: Command): void {
           timeout?: string;
         },
       ) => {
-        const { generatePageObject } = await import("../../modules/page_objects/generate.js");
+        const { aiSummary, generatePageObject } = await import("../../modules/page_objects/generate.js");
         const result = await generatePageObject({
           url,
           className: opts.name,
@@ -47,7 +47,7 @@ export function registerGenPo(program: Command): void {
           console.log(result.code);
         }
         for (const w of result.warnings) console.error(`⚠ ${w}`);
-        const aiInfo = opts.ai ? ` · AI: ${result.aiRenamed} renamed, ${result.flows} flows` : "";
+        const aiInfo = opts.ai ? aiSummary(result) : "";
         console.error(
           `  ${result.total} ${plural(result.total, "element")} · ${result.notUnique} need review · ${result.skipped} skipped${aiInfo}`,
         );

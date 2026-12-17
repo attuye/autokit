@@ -64,6 +64,10 @@ try {
   );
   check(run("npx autokit --version", project).trim() === version, `CLI reports version ${version}`);
 
+  // 3b. The platform templates are inside the package (published as dist/templates/)
+  const installed = join(project, "node_modules", ...name.split("/"));
+  check(existsSync(join(installed, "dist", "templates", "platform", "README.md")), "platform templates are packaged");
+
   // 4. The reporter loads through the package export and records a run
   writeFileSync(
     join(project, "playwright.config.js"),

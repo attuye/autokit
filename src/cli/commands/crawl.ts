@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { plural } from "../../core/text.js";
 
 export function registerCrawl(program: Command): void {
   program
@@ -50,7 +51,7 @@ export function registerCrawl(program: Command): void {
             const similar = p.similar ? `  (+${p.similar} similar)` : "";
             const login = p.isLogin ? "  [login page]" : "";
             console.log(
-              `✔ ${p.template.padEnd(28)} · ${String(p.elements).padStart(3)} elements  ${JSON.stringify(p.title)}${login}${similar}`,
+              `✔ ${p.template.padEnd(28)} · ${String(p.elements).padStart(3)} ${plural(p.elements, "element").padEnd(8)}  ${JSON.stringify(p.title)}${login}${similar}`,
             );
           },
         });

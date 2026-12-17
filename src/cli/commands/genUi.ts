@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { plural } from "../../core/text.js";
 
 export function registerGenUi(program: Command): void {
   program
@@ -90,7 +91,10 @@ export function registerGenUi(program: Command): void {
           const r = o.result!;
           const ai = o.page.ai ? ` · AI: ${r.aiRenamed} renamed, ${r.flows} flows` : "";
           const keptNames = r.stableNames ? ` · ${r.stableNames} name(s) kept` : "";
-          console.error(`✔ ${o.page.name}  ${r.total} elements · ${r.notUnique} need review${ai}${keptNames}`);
+
+          console.error(
+            `✔ ${o.page.name}  ${r.total} ${plural(r.total, "element")} · ${r.notUnique} need review${ai}${keptNames}`,
+          );
           for (const w of r.warnings) console.error(`    ⚠ ${w}`);
         }
 

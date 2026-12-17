@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { plural } from "../../core/text.js";
 
 export function registerGenPo(program: Command): void {
   program
@@ -48,7 +49,7 @@ export function registerGenPo(program: Command): void {
         for (const w of result.warnings) console.error(`⚠ ${w}`);
         const aiInfo = opts.ai ? ` · AI: ${result.aiRenamed} renamed, ${result.flows} flows` : "";
         console.error(
-          `  ${result.total} elements · ${result.notUnique} need review · ${result.skipped} skipped${aiInfo}`,
+          `  ${result.total} ${plural(result.total, "element")} · ${result.notUnique} need review · ${result.skipped} skipped${aiInfo}`,
         );
       },
     );

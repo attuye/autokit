@@ -8,6 +8,7 @@ import {
   checkK6,
   checkK6Types,
   checkNode,
+  checkNodeTypes,
   checkOllama,
   checkPlaywrightConfig,
   checkPlaywrightTest,
@@ -35,17 +36,22 @@ export async function runDoctor(cwd: string): Promise<Section[]> {
   return [
     {
       title: "Setup",
-      results: [checkNode(), ...checkInstall(cwd, pkg), checkPlaywrightTest(cwd), await checkChromium()],
+      results: [
+        checkNode(),
+        ...checkInstall(cwd, pkg),
+        checkPlaywrightTest(cwd),
+        checkNodeTypes(cwd),
+        await checkChromium(),
+      ].filter((r): r is CheckResult => !!r),
     },
     { title: "Playwright config", results: checkPlaywrightConfig(cwd) },
-    { title: "Project files", results: [checkGitignore(cwd), ui.result, ...sessions, checkHistory(cwd)] },
-    {
-      title: "Optional tools",
-      results: [await checkOllama(), checkK6(), checkAjv(cwd), checkK6Types(cwd)].filter((r): r is CheckResult => !!r),
-    },
     {
       title: "Project files",
       results: [checkGitignore(cwd), ui.result, ...sessions, checkHistory(cwd), ...checkApiBaseUrls(cwd)],
+    },
+    {
+      title: "Optional tools",
+      results: [await checkOllama(), checkK6(), checkAjv(cwd), checkK6Types(cwd)].filter((r): r is CheckResult => !!r),
     },
   ];
 }

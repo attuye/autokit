@@ -58,17 +58,17 @@ export function checkInstall(cwd: string, pkg?: PackageJson): CheckResult[] {
     return [info("Running inside the AutoKit repo itself", "Run doctor from a test project to check its setup")];
 
   const dir = join(cwd, "node_modules", "@attuye", "autokit");
-  if (!existsSync(dir)) return [fail("AutoKit is not installed in this project", "npm i -D path\\to\\autokit")];
+  if (!existsSync(dir)) return [fail("AutoKit is not installed in this project", "npm i -D @attuye/autokit")];
 
   const results: CheckResult[] = [];
   const listed = { ...pkg?.dependencies, ...pkg?.devDependencies }[PKG];
   if (listed) results.push(ok("AutoKit installed", listed));
   else if (lstatSync(dir).isSymbolicLink()) {
     results.push(
-      warn("AutoKit is linked with npm link", "npm i -D path\\to\\autokit (the next npm install will remove the link)"),
+      warn("AutoKit is linked with npm link", "npm i -D @attuye/autokit (the next npm install will remove the link)"),
     );
   } else {
-    results.push(warn("AutoKit is in node_modules but not in package.json", "npm i -D path\\to\\autokit"));
+    results.push(warn("AutoKit is in node_modules but not in package.json", "npm i -D @attuye/autokit"));
   }
 
   // Installed from a source folder: is dist/ older than src/?
@@ -102,7 +102,35 @@ export async function checkChromium(): Promise<CheckResult> {
   }
 }
 
+// Without @types/node, editors underline process.env in playwright.config.ts and tests.
+export function checkNodeTypes(cwd: string): CheckResult | undefined {
+  const usesTs = existsSync(join(cwd, "tsconfig.json")) || existsSync(join(cwd, "playwright.config.ts"));
+  if (!usesTs) return undefined;
+  return existsSync(join(cwd, "node_modules", "@types", "node"))
+    ? ok("@types/node installed")
+    : warn(
+        "@types/node is not installed",
+        "npm i -D @types/node (editors show \"Cannot find name 'process'\" without it)",
+      );
+}
+
 // ---------- Playwright config ----------
+
+interface RetriesSetting {
+  raw: string;
+  ci?: number;
+  local?: number;
+}
+
+// Reads retries from a Playwright config: a number, or the usual "process.env.CI ? 2 : 1".
+// ci and local stay undefined for any other expression.
+function readRetries(text: string): RetriesSetting | undefined {
+  const raw = text.match(/retries\s*:\s*([^,\n}]+)/)?.[1]?.trim();
+  if (!raw) return undefined;
+  if (/^\d+$/.test(raw)) return { raw, ci: Number(raw), local: Number(raw) };
+  const ternary = raw.match(/^(?:!!)?process\.env\.CI\s*\?\s*(\d+)\s*:\s*(\d+)$/);
+  return ternary ? { raw, ci: Number(ternary[1]), local: Number(ternary[2]) } : { raw };
+}
 
 export const CONFIG_NAMES = [
   "playwright.config.ts",
@@ -127,16 +155,23 @@ export function checkPlaywrightConfig(cwd: string): CheckResult[] {
         ),
   );
 
-  const retries = text.match(/retries\s*:\s*([^,\n}]+)/)?.[1]?.trim();
-  if (!retries)
-    results.push(warn("No retries configured", "Set retries: 1, so flaky tests can be told apart from broken ones"));
-  else if (retries === "0")
-    results.push(warn("retries is 0", "Set retries: 1, so flaky tests can be told apart from broken ones"));
-  else if (/^\d+$/.test(retries)) results.push(ok(`retries: ${retries}`));
-  else
+  const retries = readRetries(text);
+  const why = "so flaky tests can be told apart from broken ones";
+  if (!retries) results.push(warn("No retries configured", `Set retries: 1, ${why}`));
+  else if (retries.local === undefined)
     results.push(
-      info(`retries comes from an expression: ${retries}`, "Make sure it is at least 1 where you collect history"),
+      info(`retries comes from an expression: ${retries.raw}`, "Make sure it is at least 1 where you collect history"),
     );
+  else if (retries.local === 0 && retries.ci === 0) results.push(warn("retries is 0", `Set retries: 1, ${why}`));
+  else if (retries.local === 0)
+    results.push(
+      warn(
+        `retries is 0 outside CI (${retries.raw})`,
+        `Use process.env.CI ? ${retries.ci} : 1, ${why} on local runs too`,
+      ),
+    );
+  else if (retries.ci === retries.local) results.push(ok(`retries: ${retries.local}`));
+  else results.push(ok(`retries: ${retries.ci} in CI, ${retries.local} locally`));
 
   return results;
 }

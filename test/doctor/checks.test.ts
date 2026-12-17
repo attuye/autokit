@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   checkGitignore,
+  checkNodeTypes,
   checkPlaywrightConfig,
   checkSession,
   checkApiBaseUrls,
@@ -25,12 +26,41 @@ describe("checkPlaywrightConfig", () => {
     expect(checkPlaywrightConfig(DIR).map((r) => r.level)).toEqual(["warn", "warn"]);
   });
 
-  it("treats a retries expression as info", () => {
+  it("warns when retries is 0 outside CI", () => {
     write(
       "playwright.config.ts",
       `export default { retries: process.env.CI ? 2 : 0, reporter: [["@attuye/autokit/reporter"]] };`,
     );
+    const result = checkPlaywrightConfig(DIR)[1];
+    expect(result.level).toBe("warn");
+    expect(result.fix).toContain("process.env.CI ? 2 : 1");
+  });
+
+  it("accepts the CI ternary when local runs retry", () => {
+    write("playwright.config.ts", `export default { retries: process.env.CI ? 2 : 1 };`);
+    expect(checkPlaywrightConfig(DIR)[1]).toMatchObject({ level: "ok", title: "retries: 2 in CI, 1 locally" });
+  });
+
+  it("treats any other retries expression as info", () => {
+    write("playwright.config.ts", `export default { retries: Number(process.env.RETRIES) };`);
     expect(checkPlaywrightConfig(DIR)[1].level).toBe("info");
+  });
+});
+
+describe("checkNodeTypes", () => {
+  it("skips projects without TypeScript", () => {
+    expect(checkNodeTypes(DIR)).toBeUndefined();
+  });
+
+  it("warns when a TypeScript project has no @types/node", () => {
+    write("tsconfig.json", "{}");
+    expect(checkNodeTypes(DIR)?.level).toBe("warn");
+  });
+
+  it("is ok when @types/node is installed", () => {
+    write("tsconfig.json", "{}");
+    mkdirSync(join(DIR, "node_modules", "@types", "node"), { recursive: true });
+    expect(checkNodeTypes(DIR)?.level).toBe("ok");
   });
 });
 

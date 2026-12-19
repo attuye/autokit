@@ -6,19 +6,25 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { templatesDir } from "../../src/core/templates.js";
-import { addModule, addProduct, readPlatformConfig, writePlatformConfig } from "../../src/modules/platform/config.js";
-import { applyReplacements, copyTemplate, type CopyResult } from "../../src/modules/platform/copyTemplate.js";
+import { type AddProductResult, createProduct } from "../../src/modules/platform/addProduct.js";
+import { addModule, readPlatformConfig, writePlatformConfig } from "../../src/modules/platform/config.js";
+import { copyTemplate, type CopyResult } from "../../src/modules/platform/copyTemplate.js";
 import { createPlatform } from "../../src/modules/platform/init.js";
 import { moduleReplacements, productReplacements } from "../../src/modules/platform/naming.js";
 import { typecheckProject } from "./typecheck.js";
 import { linkWorkspaces, ORG_PACKAGES } from "./workspace.js";
+import { prefault } from "zod";
 
-// A platform with one product and one module made from the templates, as "autokit add product my-shop" and
-// "autokit add module checkout --product my-shop" will do. A tiny local API stands in for my-shop's backend.
+// A platform with one product, added as "autokit add product my-shop" does, and one module copied from the
+// module template, as "autokit add module checkout --product my-shop" will do. A tiny local API stands in for
+// my-shop's backend.
+// Windows may hold files for a moment after Playwright exits (antivirus, indexer): retry instead of failing
+const RM = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
 const DIR = resolve("test", ".tmp", "product-e2e");
 const SCOPE = "@e2e-shop";
 const replacements = { "@scope": SCOPE, ...productReplacements("my-shop") };
-let copied: CopyResult;
+// let copied: CopyResult;
+let product: AddProductResult;
 let moduleCopied: CopyResult;
 let api: Server;
 let apiUrl: string;
@@ -28,24 +34,22 @@ beforeAll(async () => {
     await new Promise<void>((r) => api.listen(0, "127.0.0.1", r));
     apiUrl = `http://127.0.0.1:${(api.address() as AddressInfo).port}/api`;
 
-    rmSync(DIR, { recursive: true, force: true });
+    rmSync(DIR, RM);
     mkdirSync(DIR, { recursive: true });
     await createPlatform(DIR, { scope: SCOPE, owners: ["@e2e"] });
-    copied = await copyTemplate(
-        join(templatesDir(), "platform", "product"),
-        join(DIR, "products", "my-shop"),
-        replacements,
-    );
+    product = await createProduct(DIR, "my-shop");
+    // copied = await copyTemplate(
+    //     join(templatesDir(), "platform", "product"),
+    //     join(DIR, "products", "my-shop"),
+    //     replacements,
+    // );
     moduleCopied = await copyTemplate(
         join(templatesDir(), "platform", "module"),
         join(DIR, "products", "my-shop", "modules", "checkout"),
         { ...replacements, ...moduleReplacements("checkout") },
     );
     linkWorkspaces(DIR, SCOPE, { ...ORG_PACKAGES, "my-shop": "products/my-shop/shared" });
-    await writePlatformConfig(
-        DIR,
-        addModule(addProduct(await readPlatformConfig(DIR), "my-shop"), "my-shop", "checkout"),
-    );
+    await writePlatformConfig(DIR, addModule(await readPlatformConfig(DIR), "my-shop", "checkout"));
 
     const config = join(DIR, "playwright.config.ts");
     writeFileSync(
@@ -72,7 +76,7 @@ beforeAll(async () => {
     );
 });
 afterAll(async () => {
-    rmSync(DIR, { recursive: true, force: true });
+    rmSync(DIR, RM);
     await new Promise<void>((r) => api.close(() => r()));
 });
 
@@ -81,17 +85,15 @@ describe("the product template", () => {
         expect(JSON.parse(readFileSync(join(DIR, "products", "my-shop", "shared", "package.json"), "utf8")).name).toBe(
             `${SCOPE}/my-shop`,
         );
-        for (const file of copied.created) {
-            expect(readFileSync(join(DIR, "products", "my-shop", file), "utf8"), file).not.toMatch(/__\w+__|@scope/);
+        for (const file of product.created) {
+            expect(readFileSync(join(DIR, file), "utf8"), file).not.toMatch(/__\w+__|@scope/);
         }
     });
 
-    it("gives the product's .env.example block with its own prefix", () => {
-        const block = applyReplacements(
-            readFileSync(join(templatesDir(), "platform", "product.env"), "utf8"),
-            replacements,
+    it("adds the product's .env.example block with its own prefix", () => {
+        expect(readFileSync(join(DIR, ".env.example"), "utf8")).toContain(
+            "# my-shop\nMY_SHOP_API_BASE_URL=http://localhost:3000/api\nMY_SHOP_WEB_BASE_URL=",
         );
-        expect(block).toContain("# my-shop\nMY_SHOP_API_BASE_URL=http://localhost:3000/api\nMY_SHOP_WEB_BASE_URL=");
     });
 
     it("type-checks inside the platform", () => {

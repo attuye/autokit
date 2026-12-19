@@ -6,6 +6,7 @@ describe("CLI", () => {
     const names = buildProgram().commands.map((c) => c.name());
     expect(new Set(names).size).toBe(names.length); // no duplicates
     expect(names.sort()).toEqual([
+      "add",
       "analyze",
       "crawl",
       "doctor",
@@ -22,5 +23,10 @@ describe("CLI", () => {
       "report",
       "slow",
     ]);
+  });
+
+  it("has the add subcommands", () => {
+    const add = buildProgram().commands.find((c) => c.name() === "add");
+    expect(add?.commands.map((c) => c.name())).toEqual(["product"]);
   });
 });

@@ -75,6 +75,20 @@ describe("createPlatform", () => {
   });
 });
 
+describe("createPlatform and CODEOWNERS", () => {
+  it("writes .github/CODEOWNERS for the platform owners", async () => {
+    expect((await createPlatform(DIR, answers)).codeowners).toBe("created");
+    expect(read(".github/CODEOWNERS")).toContain("/packages/  @acme/qa-leads");
+  });
+
+  it("keeps a CODEOWNERS the new repository already has", async () => {
+    mkdirSync(join(DIR, ".github"));
+    writeFileSync(join(DIR, ".github", "CODEOWNERS"), "* @someone\n");
+    expect((await createPlatform(DIR, answers)).codeowners).toBe("foreign");
+    expect(read(".github/CODEOWNERS")).toBe("* @someone\n");
+  });
+});
+
 describe("createPlatform with a Windows .gitignore", () => {
   it("adds missing lines with the file's own CRLF endings, and never repeats lines it has", async () => {
     writeFileSync(join(DIR, ".gitignore"), "node_modules/\r\n.env\r\n.autokit/\r\n");

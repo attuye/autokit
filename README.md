@@ -22,6 +22,7 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 | `autokit init --platform` | Creates a QA monorepo for several products, modules and teams, with shared packages                               |
 | `autokit add product`     | Adds a product to a QA monorepo: its shared package and `.env.example` block                                      |
 | `autokit add module`      | Adds a module to a product, with example UI and API tests and an owning team                                      |
+| `autokit sync`            | Regenerates a QA monorepo's `.github/CODEOWNERS`; `--check` fails CI when it is out of date                       |
 | `autokit doctor`          | Checks the setup and explains each problem it finds                                                               |
 | `autokit login <url>`     | Saves a logged-in session for scanning protected pages                                                            |
 | `autokit gen-po <url>`    | Generates a Playwright page object from a live page                                                               |
@@ -133,6 +134,7 @@ playwright.config.ts    one Playwright project per module
 .env.example            copy to .env; each product adds its own block
 .gitignore              .env, .autokit/ and Playwright output stay out of git
 README.md
+.github/CODEOWNERS      who reviews what, kept in step with autokit.platform.json (autokit sync)
 packages/               shared by every product
 ├── qa-config/          loadEnv(schema): .env plus environment, checked with zod, clear errors
 ├── qa-api-client/      HttpClient (raw and expect), ApiError, ContractError, BaseSession, ServiceRegistry
@@ -194,6 +196,26 @@ A module is one area of a product that one team tests. `add module` creates `pro
 - **Names** of products, modules and teams use lowercase letters, digits and hyphens. They become folder names, Playwright project names (`shop-checkout`) and variable prefixes (`SHOP_`).
 - **Nothing is overwritten.** Both commands check everything first and stop with a clear message when the name is taken or the folder already exists.
 - **Works from any folder** inside the platform.
+
+### Who reviews what: `sync` and CODEOWNERS
+
+`init --platform`, `add product` and `add module` keep `.github/CODEOWNERS` in step with `autokit.platform.json`, so GitHub asks the right team to review each pull request:
+
+```
+*                                 @acme/qa-leads
+/packages/                        @acme/qa-leads
+/products/shop/shared/            @acme/qa-catalog @acme/qa-payments
+/products/shop/modules/checkout/  @acme/qa-payments
+/products/shop/modules/search/    @acme/qa-catalog
+```
+
+- A module belongs to its team's GitHub team, and a product's shared package to every team with a module in it.
+- The platform owners (`--owners` at init) own `packages/` and everything else, including modules whose team has no GitHub team yet. The file says which ones, in comments.
+- After editing `autokit.platform.json` by hand, for example to move a module to another team, run `npx autokit sync`.
+- In CI, `npx autokit sync --check` changes nothing and fails when CODEOWNERS is missing or out of date, listing the rules that differ.
+- A CODEOWNERS that AutoKit did not write is left alone; `sync --force` replaces it.
+
+For GitHub to request reviews, each team needs write access to the repository; to make reviews required, turn on "Require review from Code Owners" in the branch protection rules.
 
 ---
 
@@ -708,7 +730,7 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] Publish to npm
 - [x] QA platform setup for several products (`init --platform`)
 - [x] Products and modules in a QA platform (`add product`, `add module`)
-- [ ] Team ownership in CODEOWNERS (`sync`)
+- [x] Team ownership in CODEOWNERS (`sync`)
 
 ---
 

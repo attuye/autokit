@@ -101,6 +101,14 @@ try {
       existsSync(join(platform, "products", "demo", "modules", "smoke", "api", "smoke.example.spec.ts")),
     "add product and add module created the product, the module and its team",
   );
+  check(
+    readFileSync(join(platform, ".github", "CODEOWNERS"), "utf8").includes(
+      "/products/demo/modules/smoke/  @smoke/core",
+    ),
+    "CODEOWNERS gives the module to its team",
+  );
+  run(`${autokit} sync --check`, platform);
+  check(true, "sync --check passes after the add commands");
 
   // Use the packed AutoKit: during a release this version is not on npm yet
   const platformPkg = JSON.parse(readFileSync(join(platform, "package.json"), "utf8"));

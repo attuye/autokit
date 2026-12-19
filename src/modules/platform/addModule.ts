@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { templatesDir } from "../../core/templates.js";
-import { findPlatformRoot } from "./addProduct.js";
 import {
   addModule,
   addTeam,
+  findPlatformRoot,
   isValidGithub,
   PLATFORM_CONFIG,
   type PlatformConfig,
@@ -14,6 +14,7 @@ import {
 } from "./config.js";
 import { copyTemplate } from "./copyTemplate.js";
 import { moduleReplacements, productReplacements } from "./naming.js";
+import { type SyncState, syncNote, syncPlatform } from "./sync.js";
 
 export interface ModuleRequest {
   product: string;
@@ -29,6 +30,7 @@ export interface AddModuleResult {
   team?: string;
   teamCreated: boolean;
   created: string[]; // relative to the platform root
+  codeowners: SyncState;
 }
 
 // Playwright project names join product and module with "-", so "a-b" + "c" and "a" + "b-c" would clash
@@ -67,6 +69,7 @@ export async function createModule(root: string, request: ModuleRequest): Promis
   const replacements = { "@scope": config.scope, ...productReplacements(product), ...moduleReplacements(module) };
   const copied = await copyTemplate(join(templatesDir(), "platform", "module"), folder, replacements);
   await writePlatformConfig(root, config); // last: the config only names modules whose files exist
+  const { codeowners } = await syncPlatform(root);
 
   return {
     product,
@@ -75,6 +78,7 @@ export async function createModule(root: string, request: ModuleRequest): Promis
     team,
     teamCreated,
     created: copied.created.map((f) => `${relative}/${f}`),
+    codeowners,
   };
 }
 
@@ -145,6 +149,8 @@ export async function runAddModule(opts: AddModuleOptions): Promise<void> {
     } else {
       console.log(`• no owning team yet: set "team" for this module in ${PLATFORM_CONFIG}`);
     }
+    const note = syncNote(result.codeowners);
+    if (note) console.log(note);
 
     console.log(`
 Next steps:

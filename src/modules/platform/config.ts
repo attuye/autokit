@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export const PLATFORM_CONFIG = "autokit.platform.json";
 
@@ -106,6 +106,21 @@ export function validatePlatformConfig(value: unknown): string[] {
 }
 
 const platformConfigPath = (dir: string) => join(dir, PLATFORM_CONFIG);
+
+// The folder with autokit.platform.json: this one or a parent, so the add commands work from any subfolder
+export function findPlatformRoot(start: string): string {
+  let dir = resolve(start);
+  for (;;) {
+    if (existsSync(join(dir, PLATFORM_CONFIG))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) {
+      throw new Error(
+        `No ${PLATFORM_CONFIG} in this folder or any parent. Run "autokit init --platform" to create a QA platform first.`,
+      );
+    }
+    dir = parent;
+  }
+}
 
 export async function readPlatformConfig(dir: string): Promise<PlatformConfig> {
   const file = platformConfigPath(dir);

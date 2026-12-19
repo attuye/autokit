@@ -41,6 +41,17 @@ describe("createModule", () => {
     expect(config.products.shop.modules).toEqual({ checkout: { team: "payments" }, refunds: { team: "payments" } });
   });
 
+  it("brings CODEOWNERS up to date", async () => {
+    const result = await createModule(DIR, {
+      product: "shop",
+      module: "checkout",
+      team: "payments",
+      teamGithub: "@acme/payments",
+    });
+    expect(result.codeowners).toBe("updated");
+    expect(read(".github/CODEOWNERS")).toContain("/products/shop/modules/checkout/  @acme/payments");
+  });
+
   it("allows a new team without a GitHub team", async () => {
     await createModule(DIR, { product: "shop", module: "checkout", team: "payments", teamGithub: "" });
     expect((await readPlatformConfig(DIR)).teams).toEqual({ payments: {} });

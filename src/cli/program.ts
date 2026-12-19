@@ -29,7 +29,7 @@ export function buildProgram(): Command {
   // Setup
   registerInit(program);
   registerAdd(program);
-  registerSync(program)
+  registerSync(program);
   registerDoctor(program);
   registerLogin(program);
   registerPingAi(program);

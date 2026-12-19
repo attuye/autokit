@@ -112,6 +112,13 @@ describe("the module template", () => {
     }
   });
 
+  it("is in CODEOWNERS, with the platform owners reviewing it until its team has a GitHub team", () => {
+    expect(checkout.codeowners).toBe("updated");
+    expect(readFileSync(join(DIR, ".github", "CODEOWNERS"), "utf8")).toContain(
+      "# /products/my-shop/modules/checkout/  team payments has no GitHub team",
+    );
+  });
+
   it("runs the API example against the product's API, and skips the UI example without a web address", () => {
     // Both examples are named checkout.example.spec.ts: tell them apart by folder
     const api = results.find((t) => t.path.includes("/checkout/api/"));

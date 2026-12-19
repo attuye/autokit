@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { appendEnvBlock, createProduct, findPlatformRoot } from "../../src/modules/platform/addProduct.js";
-import { readPlatformConfig } from "../../src/modules/platform/config.js";
+import { appendEnvBlock, createProduct } from "../../src/modules/platform/addProduct.js";
+import { findPlatformRoot, readPlatformConfig } from "../../src/modules/platform/config.js";
 import { createPlatform } from "../../src/modules/platform/init.js";
 
 const DIR = join("test", ".tmp", "add-product");
@@ -28,6 +28,10 @@ describe("createProduct", () => {
       "its name (autokit add product)\n\n# my-shop\nMY_SHOP_API_BASE_URL=http://localhost:3000/api\n",
     );
     expect((await readPlatformConfig(DIR)).products).toEqual({ "my-shop": { layout: "single-api", modules: {} } });
+  });
+
+  it("leaves CODEOWNERS as it was: a product without modules has no owners of its own", async () => {
+    expect((await createProduct(DIR, "shop")).codeowners).toBe("unchanged");
   });
 
   it("adds each product's block below the previous one", async () => {

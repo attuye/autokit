@@ -6,6 +6,7 @@ import { templatesDir } from "../../core/templates.js";
 import { autokitVersion } from "../../core/version.js";
 import { isValidGithub, isValidScope, newPlatformConfig, PLATFORM_CONFIG, writePlatformConfig } from "./config.js";
 import { copyTemplate } from "./copyTemplate.js";
+import { type SyncState, syncNote, syncPlatform } from "./sync.js";
 
 export interface PlatformAnswers {
   scope: string; // "@acme-qa"
@@ -16,6 +17,7 @@ export interface PlatformInitResult {
   created: string[];
   kept: string[];
   gitignoreAdded: string[];
+  codeowners: SyncState;
 }
 
 // What a freshly created GitHub repository may already contain
@@ -105,11 +107,14 @@ export async function createPlatform(
   const packages = await copyTemplate(join(platform, "packages"), join(dir, "packages"), replacements);
   await writePlatformConfig(dir, newPlatformConfig(answers.scope, answers.owners));
   const gitignoreAdded = root.kept.includes(".gitignore") ? await mergeGitignore(dir) : [];
+  // A new GitHub repository may already have .github/CODEOWNERS: sync keeps one that AutoKit did not write
+  const { codeowners } = await syncPlatform(dir);
 
   return {
     created: [PLATFORM_CONFIG, ...root.created, ...packages.created.map((f) => `packages/${f}`)],
     kept: root.kept,
     gitignoreAdded,
+    codeowners,
   };
 }
 
@@ -164,6 +169,8 @@ export async function runInitPlatform(opts: InitPlatformOptions): Promise<void> 
     const result = await createPlatform(opts.cwd, { scope, owners }, opts.force);
     console.log(`✔ Created a QA platform for ${scope}`);
     for (const line of summarize(result.created)) console.log(`    ${line}`);
+    const note = syncNote(result.codeowners);
+    if (note) console.log(note);
     for (const file of result.kept) console.log(`• kept ${file} (already here)`);
     if (result.gitignoreAdded.length) console.log(`• added to .gitignore: ${result.gitignoreAdded.join(", ")}`);
 

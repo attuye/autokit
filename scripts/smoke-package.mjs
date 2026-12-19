@@ -12,6 +12,7 @@ const { name, version } = JSON.parse(readFileSync(join(root, "package.json"), "u
 const COMMANDS = [
   "init",
   "add",
+  "sync",
   "doctor",
   "login",
   "ping-ai",

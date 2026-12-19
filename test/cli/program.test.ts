@@ -22,6 +22,7 @@ describe("CLI", () => {
       "ping-ai",
       "report",
       "slow",
+      "sync"
     ]);
   });
 

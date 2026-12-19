@@ -3,6 +3,7 @@ import { autokitVersion } from "../core/version.js";
 
 import { registerInit } from "./commands/init.js";
 import { registerAdd } from "./commands/add.js";
+import { registerSync } from "./commands/sync.js";
 import { registerDoctor } from "./commands/doctor.js";
 import { registerLogin } from "./commands/login.js";
 import { registerPingAi } from "./commands/pingAi.js";
@@ -28,6 +29,7 @@ export function buildProgram(): Command {
   // Setup
   registerInit(program);
   registerAdd(program);
+  registerSync(program)
   registerDoctor(program);
   registerLogin(program);
   registerPingAi(program);

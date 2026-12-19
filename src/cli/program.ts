@@ -4,6 +4,7 @@ import { autokitVersion } from "../core/version.js";
 import { registerInit } from "./commands/init.js";
 import { registerAdd } from "./commands/add.js";
 import { registerSync } from "./commands/sync.js";
+import { registerRun } from "./commands/run.js";
 import { registerDoctor } from "./commands/doctor.js";
 import { registerLogin } from "./commands/login.js";
 import { registerPingAi } from "./commands/pingAi.js";
@@ -30,6 +31,7 @@ export function buildProgram(): Command {
   registerInit(program);
   registerAdd(program);
   registerSync(program);
+  registerRun(program);
   registerDoctor(program);
   registerLogin(program);
   registerPingAi(program);

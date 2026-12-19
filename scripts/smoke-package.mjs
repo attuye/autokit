@@ -13,6 +13,7 @@ const COMMANDS = [
   "init",
   "add",
   "sync",
+  "run",
   "doctor",
   "login",
   "ping-ai",
@@ -139,7 +140,8 @@ try {
       ``,
     ].join("\n"),
   );
-  run("npx playwright test --project=demo-smoke packages.spec.ts", platform);
+  // autokit run picks the project from --team and passes the file filter after -- on to Playwright
+  run(`${autokit} run --team core -- packages.spec.ts`, platform);
   check(existsSync(join(platform, ".autokit", "runs.jsonl")), "platform test ran and AutoKit recorded it");
   console.log(`\n✔ ${name}@${version}: package smoke test passed`);
 } finally {

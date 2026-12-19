@@ -2,7 +2,7 @@
 // then creates a QA platform with it and runs a test in that platform.
 // Catches what unit tests can't: missing files, wrong bin or exports paths, a CLI that doesn't start.
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, copyFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { name, version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const COMMANDS = [
   "init",
+  "add",
   "doctor",
   "login",
   "ping-ai",
@@ -85,42 +86,51 @@ try {
   run("npx autokit report", project);
   check(existsSync(join(project, ".autokit", "report.html")), "report was created");
 
-  // 6. init --platform creates a QA monorepo that installs with npm workspaces, type-checks and runs tests
+  // 6. init --platform, add product and add module create a QA monorepo that installs with npm workspaces,
+  // type-checks and runs tests
   const platform = join(dir, "platform");
   mkdirSync(platform);
-  run(
-    `node "${join(installed, "dist", "cli", "index.js")}" init --platform --yes --scope @smoke-qa --owners @smoke`,
-    platform,
+  const autokit = `node "${join(installed, "dist", "cli", "index.js")}"`;
+  run(`${autokit} init --platform --yes --scope @smoke-qa --owners @smoke`, platform);
+  run(`${autokit} add product demo`, platform);
+  run(`${autokit} add module smoke --yes --team core --team-github @smoke/core`, join(platform, "products"));
+  const platformConfig = JSON.parse(readFileSync(join(platform, "autokit.platform.json"), "utf8"));
+  check(
+    platformConfig.products.demo?.modules.smoke?.team === "core" &&
+      existsSync(join(platform, "products", "demo", "modules", "smoke", "api", "smoke.example.spec.ts")),
+    "add product and add module created the product, the module and its team",
   );
+
   // Use the packed AutoKit: during a release this version is not on npm yet
   const platformPkg = JSON.parse(readFileSync(join(platform, "package.json"), "utf8"));
   platformPkg.devDependencies[name] = `file:${join(dir, tarball)}`;
   writeFileSync(join(platform, "package.json"), JSON.stringify(platformPkg, null, 2));
   run("npm install --no-audit --no-fund", platform);
   check(
-    existsSync(join(platform, "node_modules", "@smoke-qa", "qa-playwright", "package.json")),
-    "workspace packages are linked",
+    ["qa-playwright", "demo"].every((pkg) =>
+      existsSync(join(platform, "node_modules", "@smoke-qa", pkg, "package.json")),
+    ),
+    "workspace packages are linked, the product's too",
   );
   run("npx tsc --noEmit", platform);
-  check(true, "platform type-checks");
+  check(true, "platform type-checks, with the product and module templates");
 
-  // One module with one test, as "autokit add module" will create (milestone 3); playwright.config.ts
-  // reads the module from autokit.platform.json
-  const platformFile = join(platform, "autokit.platform.json");
-  const platformConfig = JSON.parse(readFileSync(platformFile, "utf8"));
-  platformConfig.products.demo = { layout: "single-api", modules: { smoke: {} } };
-  writeFileSync(platformFile, JSON.stringify(platformConfig, null, 2));
-  mkdirSync(join(platform, "products", "demo", "modules", "smoke"), { recursive: true });
+  // .env copied from .env.example as the next steps say, and one test that loads the organization packages and
+  // the product's config. Only this file runs: the example specs need a running app and a browser.
+  copyFileSync(join(platform, ".env.example"), join(platform, ".env"));
   writeFileSync(
     join(platform, "products", "demo", "modules", "smoke", "packages.spec.ts"),
     [
       `import { uniqueEmail } from "@smoke-qa/qa-data";`,
-      `import { baseTest as test, expect } from "@smoke-qa/qa-playwright";`,
-      `test("organization packages load", () => { expect(uniqueEmail()).toContain("@example.com"); });`,
+      `import { expect, loadDemoConfig, test } from "@smoke-qa/demo";`,
+      `test("organization and product packages load", () => {`,
+      `  expect(uniqueEmail()).toContain("@example.com");`,
+      `  expect(loadDemoConfig().services.default.baseUrl).toBe("http://localhost:3000/api");`,
+      `});`,
       ``,
     ].join("\n"),
   );
-  run("npx playwright test", platform);
+  run("npx playwright test --project=demo-smoke packages.spec.ts", platform);
   check(existsSync(join(platform, ".autokit", "runs.jsonl")), "platform test ran and AutoKit recorded it");
   console.log(`\n✔ ${name}@${version}: package smoke test passed`);
 } finally {

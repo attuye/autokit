@@ -27,7 +27,7 @@ export function buildProgram(): Command {
 
   // Setup
   registerInit(program);
-  registerAdd(program)
+  registerAdd(program);
   registerDoctor(program);
   registerLogin(program);
   registerPingAi(program);

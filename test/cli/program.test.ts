@@ -27,6 +27,6 @@ describe("CLI", () => {
 
   it("has the add subcommands", () => {
     const add = buildProgram().commands.find((c) => c.name() === "add");
-    expect(add?.commands.map((c) => c.name())).toEqual(["product"]);
+    expect(add?.commands.map((c) => c.name())).toEqual(["product", "module"]);
   });
 });

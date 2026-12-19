@@ -10,7 +10,10 @@ While AutoKit is in 0.x, a minor version (0.1 → 0.2) may include breaking chan
 
 - `autokit init --platform` creates a QA monorepo for several products, modules and teams: npm workspaces, `autokit.platform.json`, root `package.json`, `tsconfig.json`, `playwright.config.ts`, `.gitignore`, `.env.example` and README, plus four shared packages.
 - Shared packages for platforms, used as TypeScript source with no build step: `qa-config` (`loadEnv` with zod, base variables, services map), `qa-api-client` (`HttpClient`, `ApiError`, `ContractError`, `urlPath`, `BaseSession`, `ServiceRegistry`), `qa-data` (`uniqueId`, `uniqueEmail`, seeded faker, `boundaries`, `lengthBoundaries`) and `qa-playwright` (`baseTest` with data seed, page-error and accessibility fixtures, `defineModuleProject`, `platformDefaults`).
-- The package smoke test creates a platform from the packed package, installs it and runs a test in it.
+- `autokit add product <name>` adds a product to a platform: `products/<name>/shared`, a package with the product's config, API session and clients, fixtures, data builders and page objects, plus its `.env.example` block.
+- `autokit add module <name>` adds a module to a product, with example UI and API tests and a README, and an owning team (`--team`, created with `--team-github` when new).
+- The platform's `playwright.config.ts` reads `autokit.platform.json` on every run (`platformProjects()`), so a new module needs no config change.
+- The package smoke test creates a platform from the packed package with `init --platform`, `add product` and `add module`, installs it and runs a test in it.
 
 ## [0.1.1] - 2026-12-17
 

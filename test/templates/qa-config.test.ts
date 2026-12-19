@@ -11,7 +11,7 @@ import {
 
 const DIR = join("test", ".tmp", "qa-config");
 const ENV_FILE = join(DIR, ".env");
-const KEYS = ["TEST_ENV", "HTTP_TIMEOUT_MS", "SHOP_API_BASE_URL", "SHOP_ADMIN_EMAIL"];
+const KEYS = ["TEST_ENV", "HTTP_TIMEOUT_MS", "SHOP_API_BASE_URL", "SHOP_WEB_BASE_URL", "SHOP_ADMIN_EMAIL"];
 let saved: Record<string, string | undefined>;
 
 // A product's schema, the way a product package builds one
@@ -61,6 +61,17 @@ describe("qa-config template: loadEnv", () => {
     process.env.SHOP_API_BASE_URL = "http://two";
     expect(loadEnv(schema, { envFile: ENV_FILE })).toBe(first);
     expect(loadEnv(schema, { envFile: ENV_FILE, reload: true }).services.default.baseUrl).toBe("http://two");
+  });
+
+  it("treats empty variables, as copied from .env.example, as not set", () => {
+    writeFileSync(ENV_FILE, "TEST_ENV=\nSHOP_API_BASE_URL=http://localhost:3001\nSHOP_WEB_BASE_URL=\n");
+    const schema = baseEnvSchema.extend({
+      SHOP_API_BASE_URL: baseUrlSchema,
+      SHOP_WEB_BASE_URL: baseUrlSchema.optional(),
+    });
+    const cfg = loadEnv(schema, { envFile: ENV_FILE });
+    expect(cfg.TEST_ENV).toBe("local");
+    expect(cfg.SHOP_WEB_BASE_URL).toBeUndefined();
   });
 
   it("names the product, the variable and the missing .env file", () => {

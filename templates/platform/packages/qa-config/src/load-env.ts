@@ -14,8 +14,9 @@ export interface LoadEnvOptions {
 
 const cache = new Map<z.ZodType, unknown>();
 
-// Loads the .env file into process.env (QA_ENV_FILE, else .env in the current folder) and returns its path.
-// Variables already set win, so CI secrets override a local file. Safe to call more than once.
+// Reads .env plus the environment and checks them against a schema. Variables already set in the
+// environment win over .env, so CI secrets override a local file. A variable left empty (NAME= as in
+// .env.example) counts as not set, so optional ones stay optional. The result is cached per schema.
 export function loadDotenv(envFile?: string): string {
   const file = envFile ?? process.env.QA_ENV_FILE ?? path.resolve(process.cwd(), ".env");
   dotenv.config({ path: file, quiet: true });
@@ -28,7 +29,8 @@ export function loadEnv<S extends z.ZodType>(schema: S, options: LoadEnvOptions 
 
   const envFile = loadDotenv(options.envFile);
 
-  const result = schema.safeParse(process.env);
+  const set = Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== ""));
+  const result = schema.safeParse(set);
   if (!result.success) {
     const where = existsSync(envFile)
       ? `Values were read from ${envFile} and the environment.`

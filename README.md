@@ -19,7 +19,9 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 | Command                   | What it does                                                                                                      |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `autokit init`            | Sets up a project: config file, reporter, retries, `.gitignore`                                                   |
-| `autokit init --platform` | Creates a QA monorepo for several products, modules and teams, with shared packages                               |     |
+| `autokit init --platform` | Creates a QA monorepo for several products, modules and teams, with shared packages                               |
+| `autokit add product`     | Adds a product to a QA monorepo: its shared package and `.env.example` block                                      |
+| `autokit add module`      | Adds a module to a product, with example UI and API tests and an owning team                                      |
 | `autokit doctor`          | Checks the setup and explains each problem it finds                                                               |
 | `autokit login <url>`     | Saves a logged-in session for scanning protected pages                                                            |
 | `autokit gen-po <url>`    | Generates a Playwright page object from a live page                                                               |
@@ -151,7 +153,47 @@ products/               one folder per product
 - **Refuses existing projects.** A folder with a `package.json` or an `autokit.platform.json` is left alone.
 - **Pinned to the AutoKit that created it.** The new `package.json` depends on that AutoKit version, so templates and tool always match.
 
-Products and modules are added with `autokit add product` and `autokit add module`, which come next.
+### Add a product: `add product`
+
+```bash
+npx autokit add product shop
+npm install
+```
+
+A product is one app under test with one backend API. `add product shop` creates `products/shop/shared`, the package every module of the product imports as `@acme-qa/shop`:
+
+```
+products/shop/shared/src/
+├── config.ts         loadShopConfig(): SHOP_API_BASE_URL (required), SHOP_WEB_BASE_URL, admin login
+├── api/session.ts    ShopSession: write the product's login() here
+├── api/clients/      one client per API area; HealthClient to start
+├── api/client.ts     ShopApi: all clients together
+├── fixtures.ts       test with api and adminSession fixtures, on top of baseTest
+├── data/             data builders
+└── pages/            page objects
+```
+
+It also adds a `# shop` block to `.env.example` and the product to `autokit.platform.json`. Run `npm install` afterwards so npm links the new package, and copy the new lines into your `.env`.
+
+### Add a module: `add module`
+
+```bash
+npx autokit add module checkout --product shop --team payments --team-github @acme/qa-payments
+npx playwright test --project=shop-checkout
+```
+
+A module is one area of a product that one team tests. `add module` creates `products/shop/modules/checkout` with `ui/` and `api/` example tests that import only from `@acme-qa/shop`, and registers the module in `autokit.platform.json`. `playwright.config.ts` reads that file on every run, so the new Playwright project `shop-checkout` exists at once and nothing else needs changing.
+
+| Option                 | What it does                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `--product <name>`     | The product. Not needed when the platform has only one (asked if missing)         |
+| `--team <name>`        | The team that owns the module. A new team is created (asked if missing)           |
+| `--team-github <team>` | GitHub team of a new team, used for CODEOWNERS. May be left empty and added later |
+| `--yes`                | No questions: use the flags; the module has no team unless `--team` is given      |
+
+- **Names** of products, modules and teams use lowercase letters, digits and hyphens. They become folder names, Playwright project names (`shop-checkout`) and variable prefixes (`SHOP_`).
+- **Nothing is overwritten.** Both commands check everything first and stop with a clear message when the name is taken or the folder already exists.
+- **Works from any folder** inside the platform.
 
 ---
 
@@ -665,7 +707,8 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] Load OpenAPI specs from local URLs reliably, and keep the port in relative server URLs
 - [x] Publish to npm
 - [x] QA platform setup for several products (`init --platform`)
-- [ ] Products, modules and team ownership in a QA platform (`add product`, `add module`, CODEOWNERS)
+- [x] Products and modules in a QA platform (`add product`, `add module`)
+- [ ] Team ownership in CODEOWNERS (`sync`)
 
 ---
 

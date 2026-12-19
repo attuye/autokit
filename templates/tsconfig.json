@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "types": ["node"],
     "paths": {
+      "@scope/__product__": ["./platform/product/shared/src/index.ts"],
       "@scope/*": ["./platform/packages/*/src/index.ts"]
     }
   },

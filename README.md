@@ -16,22 +16,23 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 
 ## Features
 
-| Command                  | What it does                                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `autokit init`           | Sets up a project: config file, reporter, retries, `.gitignore`                                                   |
-| `autokit doctor`         | Checks the setup and explains each problem it finds                                                               |
-| `autokit login <url>`    | Saves a logged-in session for scanning protected pages                                                            |
-| `autokit gen-po <url>`   | Generates a Playwright page object from a live page                                                               |
-| `autokit crawl <url>`    | Finds your app's pages and adds them to `autokit.ui.json`                                                         |
-| `autokit gen-ui`         | Generates page objects, fixtures and starter specs for many pages from a config file                              |
-| `autokit gen-api <spec>` | Generates typed API clients, tests and CRUD lifecycle tests from an OpenAPI spec, with response schema validation |
-| `autokit gen-k6 <spec>`  | Generates k6 performance scripts (TypeScript) with load profiles and thresholds                                   |
-| `autokit perf <script>`  | Runs a k6 script and saves its results, including the API's failing responses                                     |
-| `autokit flaky`          | Finds flaky and consistently failing tests, grouped by root cause                                                 |
-| `autokit slow`           | Ranks the slowest tests and shows their share of total test time                                                  |
-| `autokit analyze`        | Explains the latest run: environment problems, regressions, shared root causes                                    |
-| `autokit heal`           | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking                             |
-| `autokit report`         | One self-contained HTML report: Overview · UI · API · Performance                                                 |
+| Command                   | What it does                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `autokit init`            | Sets up a project: config file, reporter, retries, `.gitignore`                                                   |
+| `autokit init --platform` | Creates a QA monorepo for several products, modules and teams, with shared packages                               |     |
+| `autokit doctor`          | Checks the setup and explains each problem it finds                                                               |
+| `autokit login <url>`     | Saves a logged-in session for scanning protected pages                                                            |
+| `autokit gen-po <url>`    | Generates a Playwright page object from a live page                                                               |
+| `autokit crawl <url>`     | Finds your app's pages and adds them to `autokit.ui.json`                                                         |
+| `autokit gen-ui`          | Generates page objects, fixtures and starter specs for many pages from a config file                              |
+| `autokit gen-api <spec>`  | Generates typed API clients, tests and CRUD lifecycle tests from an OpenAPI spec, with response schema validation |
+| `autokit gen-k6 <spec>`   | Generates k6 performance scripts (TypeScript) with load profiles and thresholds                                   |
+| `autokit perf <script>`   | Runs a k6 script and saves its results, including the API's failing responses                                     |
+| `autokit flaky`           | Finds flaky and consistently failing tests, grouped by root cause                                                 |
+| `autokit slow`            | Ranks the slowest tests and shows their share of total test time                                                  |
+| `autokit analyze`         | Explains the latest run: environment problems, regressions, shared root causes                                    |
+| `autokit heal`            | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking                             |
+| `autokit report`          | One self-contained HTML report: Overview · UI · API · Performance                                                 |
 
 ---
 
@@ -105,6 +106,52 @@ autokit init
 - Adds `.autokit/` to `.gitignore`.
 
 It's safe to run more than once: anything already set up is left as it is.
+
+---
+
+## A QA monorepo for several products: `init --platform`
+
+For organizations that test several products, each split into modules owned by different teams, in one repository.
+
+```bash
+mkdir acme-qa
+cd acme-qa
+npx @attuye/autokit init --platform --scope @acme-qa --owners @acme/qa-leads
+npm install
+npx playwright install chromium
+```
+
+Run it in an empty folder or a freshly created GitHub repository. It creates:
+
+```
+autokit.platform.json   products, modules and the teams that own them
+package.json            npm workspaces, Playwright, TypeScript and AutoKit
+tsconfig.json
+playwright.config.ts    one Playwright project per module
+.env.example            copy to .env; each product adds its own block
+.gitignore              .env, .autokit/ and Playwright output stay out of git
+README.md
+packages/               shared by every product
+├── qa-config/          loadEnv(schema): .env plus environment, checked with zod, clear errors
+├── qa-api-client/      HttpClient (raw and expect), ApiError, ContractError, BaseSession, ServiceRegistry
+├── qa-data/            uniqueId, uniqueEmail, seeded faker, boundaries() for boundary tests
+└── qa-playwright/      baseTest fixtures, accessibility checks, defineModuleProject()
+products/               one folder per product
+```
+
+| Option             | What it does                                                                 |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `--scope <scope>`  | npm scope of the repository's packages, e.g. `@acme-qa` (asked if missing)   |
+| `--owners <users>` | GitHub users or teams who own `packages/`, e.g. `@acme/qa-leads` or `attuye` |
+| `--yes`            | No questions: use the flags                                                  |
+| `--force`          | Also run in a folder with other files. Nothing is ever overwritten.          |
+
+- **No build step.** The shared packages are used as TypeScript source: each `package.json` points `exports` at `src/index.ts`, and Playwright compiles it. Change a shared package and the next test run uses the change.
+- **Safe to run in a new GitHub repository.** An existing `README.md`, `LICENSE` or `.gitignore` is kept; AutoKit adds only the `.gitignore` lines that are missing, such as `.autokit/`.
+- **Refuses existing projects.** A folder with a `package.json` or an `autokit.platform.json` is left alone.
+- **Pinned to the AutoKit that created it.** The new `package.json` depends on that AutoKit version, so templates and tool always match.
+
+Products and modules are added with `autokit add product` and `autokit add module`, which come next.
 
 ---
 
@@ -577,8 +624,12 @@ src/
 │   ├── heal/           # broken-locator detection, matching, apply, AI tie-break
 │   ├── doctor/         # setup checks
 │   ├── init/           # project setup
+│   ├── platform/       # init --platform: autokit.platform.json, template copier
 │   └── report/         # HTML report: data and rendering
 └── cli/                # command definitions
+templates/platform/     # files init --platform copies into a QA monorepo (shipped as dist/templates/)
+├── root/               # package.json, tsconfig.json, playwright.config.ts, .gitignore, README...
+└── packages/           # qa-config, qa-api-client, qa-data, qa-playwright
 ```
 
 ---
@@ -591,7 +642,7 @@ npm test          # unit and end-to-end tests (Vitest)
 npm run build
 ```
 
-The end-to-end tests generate real output and type-check it: page objects, fixtures and specs, API clients and tests, and the k6 scripts with their generated `tsconfig.json`. CI runs the suite on Ubuntu (Node 20, 22, 24) and Windows (Node 22).
+The end-to-end tests generate real output and type-check it: page objects, fixtures and specs, API clients and tests, the k6 scripts with their generated `tsconfig.json`, and a QA platform from `init --platform` that runs a module test. `npm run smoke` installs the packed package in an empty project, then creates a platform with it and runs a test there with a real `npm install`.
 
 ---
 
@@ -613,6 +664,8 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] k6 results and failing responses in the report (`perf`)
 - [x] Load OpenAPI specs from local URLs reliably, and keep the port in relative server URLs
 - [x] Publish to npm
+- [x] QA platform setup for several products (`init --platform`)
+- [ ] Products, modules and team ownership in a QA platform (`add product`, `add module`, CODEOWNERS)
 
 ---
 

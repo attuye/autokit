@@ -6,6 +6,12 @@ While AutoKit is in 0.x, a minor version (0.1 → 0.2) may include breaking chan
 
 ## [Unreleased]
 
+### Added
+
+- `autokit init --platform` creates a QA monorepo for several products, modules and teams: npm workspaces, `autokit.platform.json`, root `package.json`, `tsconfig.json`, `playwright.config.ts`, `.gitignore`, `.env.example` and README, plus four shared packages.
+- Shared packages for platforms, used as TypeScript source with no build step: `qa-config` (`loadEnv` with zod, base variables, services map), `qa-api-client` (`HttpClient`, `ApiError`, `ContractError`, `urlPath`, `BaseSession`, `ServiceRegistry`), `qa-data` (`uniqueId`, `uniqueEmail`, seeded faker, `boundaries`, `lengthBoundaries`) and `qa-playwright` (`baseTest` with data seed, page-error and accessibility fixtures, `defineModuleProject`, `platformDefaults`).
+- The package smoke test creates a platform from the packed package, installs it and runs a test in it.
+
 ## [0.1.1] - 2026-12-17
 
 ### Added

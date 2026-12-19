@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { createRequire } from "node:module";
+import { autokitVersion } from "../core/version.js";
 
 import { registerInit } from "./commands/init.js";
 import { registerDoctor } from "./commands/doctor.js";
@@ -20,11 +20,9 @@ import { registerAnalyze } from "./commands/analyze.js";
 import { registerHeal } from "./commands/heal.js";
 import { registerReport } from "./commands/report.js";
 
-// package.json is two folders up from both src/cli (dev) and dist/cli (built)
-const { version } = createRequire(import.meta.url)("../../package.json") as { version: string };
 export function buildProgram(): Command {
   const program = new Command();
-  program.name("autokit").description("Automation assistant for Playwright suites").version(version);
+  program.name("autokit").description("Automation assistant for Playwright suites").version(autokitVersion);
 
   // Setup
   registerInit(program);

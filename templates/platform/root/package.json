@@ -7,7 +7,7 @@
     "products/*/shared"
   ],
   "scripts": {
-    "test": "playwright test",
+    "test": "playwright test --pass-with-no-tests",
     "typecheck": "tsc --noEmit",
     "report": "autokit report",
     "doctor": "autokit doctor"

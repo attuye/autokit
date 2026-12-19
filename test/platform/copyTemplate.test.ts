@@ -63,6 +63,12 @@ describe("copyTemplate", () => {
     expect(read("package.json")).toBe("{}\n");
   });
 
+  it("writes LF line endings even when a template was saved with CRLF (Windows)", async () => {
+    write(join(FROM, "dot.env.example"), "TEST_ENV=local\r\nHTTP_TIMEOUT_MS=10000\r\n");
+    await copyTemplate(FROM, TO);
+    expect(read(".env.example")).toBe("TEST_ENV=local\nHTTP_TIMEOUT_MS=10000\n");
+  });
+
   it("explains a missing template folder", async () => {
     await expect(copyTemplate(join(DIR, "nope"), TO)).rejects.toThrow(/Template folder not found/);
   });

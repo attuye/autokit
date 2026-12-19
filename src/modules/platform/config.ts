@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const PLATFORM_CONFIG = "autokit.platform.json";
+export const PLATFORM_CONFIG = "autokit.platform.json";
 
 export interface PlatformModule {
   team?: string; // owner, a key of "teams"
@@ -31,8 +31,8 @@ const SCOPE = /^@[a-z0-9][a-z0-9._-]*$/;
 const GITHUB = /^@[A-Za-z0-9][A-Za-z0-9-]*(\/[A-Za-z0-9._-]+)?$/; // @user or @org/team
 
 const isValidName = (name: string) => NAME.test(name);
-const isValidScope = (scope: string) => SCOPE.test(scope);
-const isValidGithub = (handle: string) => GITHUB.test(handle);
+export const isValidScope = (scope: string) => SCOPE.test(scope);
+export const isValidGithub = (handle: string) => GITHUB.test(handle);
 
 export class PlatformConfigError extends Error {
   constructor(

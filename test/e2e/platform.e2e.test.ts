@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlatform } from "../../src/modules/platform/init.js";
 import { typecheckProject } from "./typecheck.js";
+import { addModule, addProduct, readPlatformConfig, writePlatformConfig } from "../../src/modules/platform/config.js";
 
 // A platform created by init --platform, inside test/.tmp so it finds AutoKit's own node_modules
 // (Playwright, TypeScript, zod...). npm workspaces are simulated with links, so no npm install or
@@ -15,14 +16,12 @@ const PACKAGES = ["qa-config", "qa-api-client", "qa-data", "qa-playwright"];
 // What "autokit add product" and "add module" will do (milestone 3): one module with one test.
 // The JSON reporter replaces platformDefaults' reporters here: AutoKit's own reporter loads from the
 // installed package, which the smoke test covers.
-function addTestModule(): void {
+async function addTestModule(): Promise<void> {
+  await writePlatformConfig(DIR, addModule(addProduct(await readPlatformConfig(DIR), "demo"), "demo", "smoke"));
   const config = join(DIR, "playwright.config.ts");
   writeFileSync(
     config,
-    readFileSync(config, "utf8")
-      .replace(`import { platformDefaults }`, `import { defineModuleProject, platformDefaults }`)
-      .replace(`...platformDefaults,`, `...platformDefaults,\n  reporter: [["json"]],`)
-      .replace(`projects: []`, `projects: [defineModuleProject({ product: "demo", module: "smoke" })]`),
+    readFileSync(config, "utf8").replace(`...platformDefaults,`, `...platformDefaults,\n  reporter: [["json"]],`),
   );
   const moduleDir = join(DIR, "products", "demo", "modules", "smoke");
   mkdirSync(moduleDir, { recursive: true });
@@ -54,7 +53,7 @@ beforeAll(async () => {
   mkdirSync(join(DIR, "node_modules", SCOPE), { recursive: true });
   for (const pkg of PACKAGES)
     symlinkSync(join(DIR, "packages", pkg), join(DIR, "node_modules", SCOPE, pkg), "junction");
-  addTestModule();
+  await addTestModule();
 });
 afterAll(() => rmSync(DIR, { recursive: true, force: true }));
 

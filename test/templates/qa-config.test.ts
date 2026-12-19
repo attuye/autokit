@@ -2,7 +2,12 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { baseEnvSchema, baseUrlSchema, loadEnv } from "../../templates/platform/packages/qa-config/src/index.ts";
+import {
+  baseEnvSchema,
+  baseUrlSchema,
+  loadDotenv,
+  loadEnv,
+} from "../../templates/platform/packages/qa-config/src/index.ts";
 
 const DIR = join("test", ".tmp", "qa-config");
 const ENV_FILE = join(DIR, ".env");
@@ -62,6 +67,16 @@ describe("qa-config template: loadEnv", () => {
     expect(() => loadEnv(shopSchema(), { name: "shop", envFile: ENV_FILE })).toThrow(
       /Invalid shop configuration:[\s\S]*SHOP_API_BASE_URL[\s\S]*No .env file was found/,
     );
+  });
+});
+
+describe("qa-config template: loadDotenv", () => {
+  it("loads a .env file without overriding variables already set", () => {
+    writeFileSync(ENV_FILE, "SHOP_ADMIN_EMAIL=file@example.com\nSHOP_API_BASE_URL=http://from-file\n");
+    process.env.SHOP_API_BASE_URL = "http://from-ci";
+    expect(loadDotenv(ENV_FILE)).toBe(ENV_FILE);
+    expect(process.env.SHOP_ADMIN_EMAIL).toBe("file@example.com");
+    expect(process.env.SHOP_API_BASE_URL).toBe("http://from-ci");
   });
 });
 

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PlaywrightTestConfig, Project } from "@playwright/test";
+import { loadDotenv } from "@scope/qa-config";
 
 export interface ModuleProjectOptions {
   product: string;
@@ -44,6 +45,37 @@ export function defineModuleProject(options: ModuleProjectOptions): Project {
     use: { ...(options.baseURL ? { baseURL: options.baseURL } : {}), ...settings.use },
     metadata: { product: options.product, module: options.module, team: options.team ?? null },
   };
+}
+
+interface PlatformFile {
+  products?: Record<string, { modules?: Record<string, { team?: string }> }>;
+}
+
+// "order-history" → "ORDER_HISTORY", the same rule AutoKit uses when it writes .env.example
+const envPrefix = (name: string) => name.toUpperCase().replace(/-/g, "_");
+
+// One project per module in autokit.platform.json, read each time Playwright starts, so a module added
+// with "autokit add module" runs without editing playwright.config.ts. A product's web address comes
+// from <PRODUCT>_WEB_BASE_URL, e.g. PRODUCT1_WEB_BASE_URL, in .env or the environment.
+export function platformProjects(options: { root?: string } = {}): Project[] {
+  const root = options.root ?? process.cwd();
+  const file = join(root, "autokit.platform.json");
+  if (!existsSync(file))
+    throw new Error(`No autokit.platform.json in ${root}. Run Playwright from the repository root.`);
+  let platform: PlatformFile;
+  try {
+    platform = JSON.parse(readFileSync(file, "utf8"));
+  } catch (err) {
+    throw new Error(`${file} is not valid JSON: ${(err as Error).message}`);
+  }
+  loadDotenv(process.env.QA_ENV_FILE ?? join(root, ".env")); // <PRODUCT>_WEB_BASE_URL may be in .env
+
+  const sorted = <T>(record: Record<string, T> = {}) => Object.entries(record).sort(([a], [b]) => a.localeCompare(b));
+  return sorted(platform.products).flatMap(([product, { modules }]) =>
+    sorted(modules).map(([module, { team }]) =>
+      defineModuleProject({ product, module, team, root, baseURL: process.env[`${envPrefix(product)}_WEB_BASE_URL`] }),
+    ),
+  );
 }
 
 // Settings every platform repo starts with; the generated playwright.config.ts spreads them in

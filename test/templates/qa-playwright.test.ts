@@ -2,12 +2,13 @@ import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { envPrefix } from "../../src/modules/platform/naming.js";
 import {
   defineModuleProject,
   formatViolations,
+  platformProjects,
   type A11yViolation,
 } from "../../templates/platform/packages/qa-playwright/src/index.ts";
-
 const DIR = resolve("test", ".tmp", "qa-playwright");
 const PACKAGES = resolve("templates", "platform", "packages").replaceAll("\\", "/");
 const write = (path: string, content: string) => {
@@ -49,6 +50,42 @@ describe("qa-playwright template: defineModuleProject", () => {
     );
     write("products/shop/modules/broken/module.json", "{ timeout: ");
     expect(() => defineModuleProject({ product: "shop", module: "broken", root: DIR })).toThrow(/is not valid JSON/);
+  });
+});
+
+describe("qa-playwright template: platformProjects", () => {
+  beforeAll(() => mkdirSync(DIR, { recursive: true }));
+  afterAll(() => {
+    rmSync(DIR, { recursive: true, force: true });
+    delete process.env.MY_SHOP_WEB_BASE_URL;
+  });
+
+  it("makes one project per module, sorted, with the team and the product's web address", () => {
+    write(
+      "autokit.platform.json",
+      JSON.stringify({
+        products: {
+          "my-shop": { layout: "single-api", modules: { order: { team: "team-a" }, auth: {} } },
+          admin: { layout: "single-api", modules: { users: { team: "team-b" } } },
+        },
+      }),
+    );
+    // The variable name AutoKit writes to .env.example must be the one platformProjects reads
+    write(".env", `${envPrefix("my-shop")}_WEB_BASE_URL=http://localhost:3000\n`);
+
+    const projects = platformProjects({ root: DIR });
+    expect(projects.map((p) => p.name)).toEqual(["admin-users", "my-shop-auth", "my-shop-order"]);
+    expect(projects[2].use).toEqual({ baseURL: "http://localhost:3000" });
+    expect(projects[2].metadata).toEqual({ product: "my-shop", module: "order", team: "team-a" });
+    expect(projects[0].use).toEqual({}); // no ADMIN_WEB_BASE_URL: tests use full URLs or set it later
+  });
+
+  it("is empty for a new platform, and explains a missing or broken file", () => {
+    write("autokit.platform.json", JSON.stringify({ products: {} }));
+    expect(platformProjects({ root: DIR })).toEqual([]);
+    write("autokit.platform.json", "{ products: ");
+    expect(() => platformProjects({ root: DIR })).toThrow(/is not valid JSON/);
+    expect(() => platformProjects({ root: join(DIR, "nowhere") })).toThrow(/No autokit\.platform\.json/);
   });
 });
 

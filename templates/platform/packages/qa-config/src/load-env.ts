@@ -14,13 +14,19 @@ export interface LoadEnvOptions {
 
 const cache = new Map<z.ZodType, unknown>();
 
+// Loads the .env file into process.env (QA_ENV_FILE, else .env in the current folder) and returns its path.
+// Variables already set win, so CI secrets override a local file. Safe to call more than once.
+export function loadDotenv(envFile?: string): string {
+  const file = envFile ?? process.env.QA_ENV_FILE ?? path.resolve(process.cwd(), ".env");
+  dotenv.config({ path: file, quiet: true });
+  return file;
+}
 // Reads .env plus the environment and checks them against a schema. Variables already set in the
 // environment win over .env, so CI secrets override a local file. The result is cached per schema.
 export function loadEnv<S extends z.ZodType>(schema: S, options: LoadEnvOptions = {}): Readonly<z.output<S>> {
   if (cache.has(schema) && !options.reload) return cache.get(schema) as z.output<S>;
 
-  const envFile = options.envFile ?? process.env.QA_ENV_FILE ?? path.resolve(process.cwd(), ".env");
-  dotenv.config({ path: envFile, quiet: true });
+  const envFile = loadDotenv(options.envFile);
 
   const result = schema.safeParse(process.env);
   if (!result.success) {

@@ -104,14 +104,12 @@ try {
   run("npx tsc --noEmit", platform);
   check(true, "platform type-checks");
 
-  // One module with one test, as "autokit add module" will create (milestone 3)
-  const config = join(platform, "playwright.config.ts");
-  writeFileSync(
-    config,
-    readFileSync(config, "utf8")
-      .replace("import { platformDefaults }", "import { defineModuleProject, platformDefaults }")
-      .replace("projects: []", `projects: [defineModuleProject({ product: "demo", module: "smoke" })]`),
-  );
+  // One module with one test, as "autokit add module" will create (milestone 3); playwright.config.ts
+  // reads the module from autokit.platform.json
+  const platformFile = join(platform, "autokit.platform.json");
+  const platformConfig = JSON.parse(readFileSync(platformFile, "utf8"));
+  platformConfig.products.demo = { layout: "single-api", modules: { smoke: {} } };
+  writeFileSync(platformFile, JSON.stringify(platformConfig, null, 2));
   mkdirSync(join(platform, "products", "demo", "modules", "smoke"), { recursive: true });
   writeFileSync(
     join(platform, "products", "demo", "modules", "smoke", "packages.spec.ts"),

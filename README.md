@@ -23,6 +23,7 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 | `autokit add product`     | Adds a product to a QA monorepo: its shared package and `.env.example` block                                      |
 | `autokit add module`      | Adds a module to a product, with example UI and API tests and an owning team                                      |
 | `autokit sync`            | Regenerates a QA monorepo's `.github/CODEOWNERS`; `--check` fails CI when it is out of date                       |
+| `autokit run`             | Runs a QA monorepo's tests by product, module or team, or only the modules a change can affect                    |
 | `autokit doctor`          | Checks the setup and explains each problem it finds                                                               |
 | `autokit login <url>`     | Saves a logged-in session for scanning protected pages                                                            |
 | `autokit gen-po <url>`    | Generates a Playwright page object from a live page                                                               |
@@ -134,7 +135,9 @@ playwright.config.ts    one Playwright project per module
 .env.example            copy to .env; each product adds its own block
 .gitignore              .env, .autokit/ and Playwright output stay out of git
 README.md
-.github/CODEOWNERS      who reviews what, kept in step with autokit.platform.json (autokit sync)
+.github/
+├── workflows/qa.yml    CI: checks and affected modules on pull requests, every module on main and nightly
+└── CODEOWNERS          who reviews what, kept in step with autokit.platform.json (autokit sync)
 packages/               shared by every product
 ├── qa-config/          loadEnv(schema): .env plus environment, checked with zod, clear errors
 ├── qa-api-client/      HttpClient (raw and expect), ApiError, ContractError, BaseSession, ServiceRegistry
@@ -216,6 +219,37 @@ A module is one area of a product that one team tests. `add module` creates `pro
 - A CODEOWNERS that AutoKit did not write is left alone; `sync --force` replaces it.
 
 For GitHub to request reviews, each team needs write access to the repository; to make reviews required, turn on "Require review from Code Owners" in the branch protection rules.
+
+### Run by product, module or team: `run`
+
+```bash
+npx autokit run                                   # every module
+npx autokit run --product shop                    # every module of shop
+npx autokit run --team payments,catalog           # modules these teams own
+npx autokit run --product shop --module checkout  # one module
+npx autokit run --affected                        # only what your changes can affect
+npx autokit run --team payments -- --headed       # after --: passed on to Playwright
+```
+
+`run` turns the filters into Playwright `--project` flags. Names can be comma-separated or the option repeated; different filters must all match. A name that is not in `autokit.platform.json` stops the run, so a typo never passes by running nothing. `--list` prints the modules that would run and runs nothing. The exit code is Playwright's.
+
+`--affected` asks git which files changed since your branch left `--base` (default `origin/main`), including changes you have not committed yet, and runs only the modules they can affect:
+
+| Changed files                                                                                                        | Modules that run       |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `products/shop/modules/checkout/**`                                                                                  | `shop-checkout`        |
+| `products/shop/shared/**`                                                                                            | every module of `shop` |
+| `packages/**`, `autokit.platform.json`, `playwright.config.ts`, `package.json`, `package-lock.json`, `tsconfig.json` | every module           |
+| anything else (README, docs, `.env.example`)                                                                         | none: the run passes   |
+
+### CI: `.github/workflows/qa.yml`
+
+`init --platform` writes a GitHub Actions workflow once; it is yours to change, and AutoKit never rewrites it.
+
+- **Pull requests:** `tsc --noEmit`, `autokit sync --check`, then `autokit run --affected` against the pull request's base branch.
+- **Pushes to main, every night, and by hand:** every module, then `autokit report`; the report and Playwright's report are uploaded as artifacts.
+
+The tests read their settings from one repository secret, `QA_ENV`: in **Settings → Secrets and variables → Actions**, add it with the whole `.env` for CI as its value (the lines of `.env.example` with CI's values). One secret means a new product needs no workflow change. Pull requests from forks get no secrets, so their tests cannot run.
 
 ---
 
@@ -731,6 +765,7 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] QA platform setup for several products (`init --platform`)
 - [x] Products and modules in a QA platform (`add product`, `add module`)
 - [x] Team ownership in CODEOWNERS (`sync`)
+- [x] Run by product, module, team or change (`run --affected`), with a CI workflow
 
 ---
 

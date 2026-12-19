@@ -70,7 +70,11 @@ try {
 
   // 3b. The platform templates are inside the package (published as dist/templates/)
   const installed = join(project, "node_modules", ...name.split("/"));
-  check(existsSync(join(installed, "dist", "templates", "platform", "README.md")), "platform templates are packaged");
+  check(
+    existsSync(join(installed, "dist", "templates", "platform", "README.md")) &&
+      existsSync(join(installed, "dist", "templates", "platform", "root", "dot.github", "workflows", "qa.yml")),
+    "platform templates are packaged, the CI workflow too",
+  );
 
   // 4. The reporter loads through the package export and records a run
   writeFileSync(

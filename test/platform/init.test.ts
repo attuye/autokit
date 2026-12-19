@@ -36,9 +36,10 @@ describe("createPlatform", () => {
   it("creates root files, organization packages and autokit.platform.json", async () => {
     const result = await createPlatform(DIR, answers);
 
-    expect(result.created.slice(0, 8)).toEqual([
+    expect(result.created.slice(0, 9)).toEqual([
       "autokit.platform.json",
       ".env.example",
+      ".github/workflows/qa.yml",
       ".gitignore",
       "README.md",
       "package.json",

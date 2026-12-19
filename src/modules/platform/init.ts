@@ -179,7 +179,8 @@ Next steps:
   npm install
   npx playwright install chromium
   copy .env.example to .env and fill it in   (cmd: copy .env.example .env · PowerShell: Copy-Item .env.example .env)
-  npx autokit add product <name>`);
+  npx autokit add product <name>
+  on GitHub, add the QA_ENV secret that .github/workflows/qa.yml uses (its first lines say how)`);
   } finally {
     rl?.close();
   }

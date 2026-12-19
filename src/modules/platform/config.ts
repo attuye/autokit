@@ -139,3 +139,43 @@ export async function writePlatformConfig(dir: string, config: PlatformConfig): 
   };
   await writeFile(platformConfigPath(dir), `${JSON.stringify(ordered, null, 2)}\n`);
 }
+
+// ---------- Changes made by the add commands: each returns a new config and leaves the old one as it was ----------
+
+function checkName(kind: string, name: string): void {
+  if (!isValidName(name)) {
+    throw new Error(
+      `${kind} name "${name}" is not valid: use lowercase letters, digits and hyphens, starting with a letter`,
+    );
+  }
+}
+
+export function addProduct(config: PlatformConfig, product: string): PlatformConfig {
+  checkName("Product", product);
+  if (config.products[product]) throw new Error(`Product "${product}" already exists`);
+  return { ...config, products: { ...config.products, [product]: { layout: "single-api", modules: {} } } };
+}
+
+export function addTeam(config: PlatformConfig, team: string, github?: string): PlatformConfig {
+  checkName("Team", team);
+  if (config.teams[team]) throw new Error(`Team "${team}" already exists`);
+  if (github !== undefined && !isValidGithub(github)) {
+    throw new Error(`"${github}" is not a GitHub team: use @org/team or @user`);
+  }
+  return { ...config, teams: { ...config.teams, [team]: github ? { github } : {} } };
+}
+
+export function addModule(config: PlatformConfig, product: string, module: string, team?: string): PlatformConfig {
+  checkName("Module", module);
+  const existing = config.products[product];
+  if (!existing) {
+    const known = Object.keys(config.products).join(", ") || "none yet";
+    throw new Error(
+      `No product "${product}" (products: ${known}). Add it first with "autokit add product ${product}".`,
+    );
+  }
+  if (existing.modules[module]) throw new Error(`Module "${product}/${module}" already exists`);
+  if (team !== undefined && !config.teams[team]) throw new Error(`No team "${team}" in ${PLATFORM_CONFIG}`);
+  const modules = { ...existing.modules, [module]: team ? { team } : {} };
+  return { ...config, products: { ...config.products, [product]: { ...existing, modules } } };
+}

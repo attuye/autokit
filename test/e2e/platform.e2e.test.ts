@@ -1,0 +1,74 @@
+import { execSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createPlatform } from "../../src/modules/platform/init.js";
+import { typecheckProject } from "./typecheck.js";
+
+// A platform created by init --platform, inside test/.tmp so it finds AutoKit's own node_modules
+// (Playwright, TypeScript, zod...). npm workspaces are simulated with links, so no npm install or
+// network is needed here; scripts/smoke-package.mjs does the real npm install from the packed package.
+const DIR = resolve("test", ".tmp", "platform-e2e");
+const SCOPE = "@e2e-qa";
+const PACKAGES = ["qa-config", "qa-api-client", "qa-data", "qa-playwright"];
+
+// What "autokit add product" and "add module" will do (milestone 3): one module with one test.
+// The JSON reporter replaces platformDefaults' reporters here: AutoKit's own reporter loads from the
+// installed package, which the smoke test covers.
+function addTestModule(): void {
+  const config = join(DIR, "playwright.config.ts");
+  writeFileSync(
+    config,
+    readFileSync(config, "utf8")
+      .replace(`import { platformDefaults }`, `import { defineModuleProject, platformDefaults }`)
+      .replace(`...platformDefaults,`, `...platformDefaults,\n  reporter: [["json"]],`)
+      .replace(`projects: []`, `projects: [defineModuleProject({ product: "demo", module: "smoke" })]`),
+  );
+  const moduleDir = join(DIR, "products", "demo", "modules", "smoke");
+  mkdirSync(moduleDir, { recursive: true });
+  writeFileSync(
+    join(moduleDir, "packages.spec.ts"),
+    [
+      `import { baseEnvSchema, loadEnv } from "${SCOPE}/qa-config";`,
+      `import { urlPath } from "${SCOPE}/qa-api-client";`,
+      `import { boundaries, uniqueEmail } from "${SCOPE}/qa-data";`,
+      `import { baseTest as test, expect } from "${SCOPE}/qa-playwright";`,
+      ``,
+      `test("the organization packages work together", async ({ dataSeed }) => {`,
+      `  expect(uniqueEmail("buyer")).toMatch(/^qa-buyer-.+@example\\.com$/);`,
+      `  expect(boundaries(1, 10).aboveMax).toBe(11);`,
+      `  expect(loadEnv(baseEnvSchema).TEST_ENV).toBe("local");`,
+      '  expect(urlPath`/orders/${"a b"}`).toBe("/orders/a%20b");',
+      `  expect(Number.isInteger(dataSeed)).toBe(true);`,
+      `});`,
+      ``,
+    ].join("\n"),
+  );
+}
+
+beforeAll(async () => {
+  rmSync(DIR, { recursive: true, force: true });
+  mkdirSync(DIR, { recursive: true });
+  await createPlatform(DIR, { scope: SCOPE, owners: ["@e2e"] });
+  // npm workspaces link each package into node_modules; junctions also work on Windows without admin rights
+  mkdirSync(join(DIR, "node_modules", SCOPE), { recursive: true });
+  for (const pkg of PACKAGES)
+    symlinkSync(join(DIR, "packages", pkg), join(DIR, "node_modules", SCOPE, pkg), "junction");
+  addTestModule();
+});
+afterAll(() => rmSync(DIR, { recursive: true, force: true }));
+
+describe("a platform created by init --platform", () => {
+  it("type-checks with its own tsconfig", () => {
+    expect(typecheckProject(join(DIR, "tsconfig.json"))).toEqual([]);
+  }, 60_000);
+
+  it("runs a module test that uses all four organization packages", () => {
+    const env: NodeJS.ProcessEnv = { ...process.env, CI: "" };
+    delete env.TEST_ENV;
+    const out = execSync("npx playwright test", { cwd: DIR, env, encoding: "utf8", stdio: "pipe" });
+    const report = JSON.parse(out) as { stats: { expected: number; unexpected: number } };
+    expect(report.stats).toMatchObject({ expected: 1, unexpected: 0 });
+    expect(existsSync(join(DIR, "autokit.platform.json"))).toBe(true);
+  }, 120_000);
+});

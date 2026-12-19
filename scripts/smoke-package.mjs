@@ -1,4 +1,5 @@
-// Installs the packed tarball in an empty project and checks that the CLI and the reporter work there.
+// Installs the packed tarball in an empty project and checks that the CLI and the reporter work there,
+// then creates a QA platform with it and runs a test in that platform.
 // Catches what unit tests can't: missing files, wrong bin or exports paths, a CLI that doesn't start.
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -84,6 +85,45 @@ try {
   run("npx autokit report", project);
   check(existsSync(join(project, ".autokit", "report.html")), "report was created");
 
+  // 6. init --platform creates a QA monorepo that installs with npm workspaces, type-checks and runs tests
+  const platform = join(dir, "platform");
+  mkdirSync(platform);
+  run(
+    `node "${join(installed, "dist", "cli", "index.js")}" init --platform --yes --scope @smoke-qa --owners @smoke`,
+    platform,
+  );
+  // Use the packed AutoKit: during a release this version is not on npm yet
+  const platformPkg = JSON.parse(readFileSync(join(platform, "package.json"), "utf8"));
+  platformPkg.devDependencies[name] = `file:${join(dir, tarball)}`;
+  writeFileSync(join(platform, "package.json"), JSON.stringify(platformPkg, null, 2));
+  run("npm install --no-audit --no-fund", platform);
+  check(
+    existsSync(join(platform, "node_modules", "@smoke-qa", "qa-playwright", "package.json")),
+    "workspace packages are linked",
+  );
+  run("npx tsc --noEmit", platform);
+  check(true, "platform type-checks");
+
+  // One module with one test, as "autokit add module" will create (milestone 3)
+  const config = join(platform, "playwright.config.ts");
+  writeFileSync(
+    config,
+    readFileSync(config, "utf8")
+      .replace("import { platformDefaults }", "import { defineModuleProject, platformDefaults }")
+      .replace("projects: []", `projects: [defineModuleProject({ product: "demo", module: "smoke" })]`),
+  );
+  mkdirSync(join(platform, "products", "demo", "modules", "smoke"), { recursive: true });
+  writeFileSync(
+    join(platform, "products", "demo", "modules", "smoke", "packages.spec.ts"),
+    [
+      `import { uniqueEmail } from "@smoke-qa/qa-data";`,
+      `import { baseTest as test, expect } from "@smoke-qa/qa-playwright";`,
+      `test("organization packages load", () => { expect(uniqueEmail()).toContain("@example.com"); });`,
+      ``,
+    ].join("\n"),
+  );
+  run("npx playwright test", platform);
+  check(existsSync(join(platform, ".autokit", "runs.jsonl")), "platform test ran and AutoKit recorded it");
   console.log(`\n✔ ${name}@${version}: package smoke test passed`);
 } finally {
   rmSync(dir, { recursive: true, force: true });

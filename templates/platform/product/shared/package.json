@@ -1,0 +1,16 @@
+{
+  "name": "@scope/__product__",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@scope/qa-api-client": "*",
+    "@scope/qa-config": "*",
+    "@scope/qa-data": "*",
+    "@scope/qa-playwright": "*",
+    "zod": "^4.6.7"
+  }
+}

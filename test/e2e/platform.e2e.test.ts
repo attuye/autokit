@@ -1,9 +1,10 @@
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlatform } from "../../src/modules/platform/init.js";
 import { typecheckProject } from "./typecheck.js";
+import { linkWorkspaces, ORG_PACKAGES } from "./workspace.js";
 import { addModule, addProduct, readPlatformConfig, writePlatformConfig } from "../../src/modules/platform/config.js";
 
 // A platform created by init --platform, inside test/.tmp so it finds AutoKit's own node_modules
@@ -11,7 +12,6 @@ import { addModule, addProduct, readPlatformConfig, writePlatformConfig } from "
 // network is needed here; scripts/smoke-package.mjs does the real npm install from the packed package.
 const DIR = resolve("test", ".tmp", "platform-e2e");
 const SCOPE = "@e2e-qa";
-const PACKAGES = ["qa-config", "qa-api-client", "qa-data", "qa-playwright"];
 
 // What "autokit add product" and "add module" will do (milestone 3): one module with one test.
 // The JSON reporter replaces platformDefaults' reporters here: AutoKit's own reporter loads from the
@@ -49,10 +49,7 @@ beforeAll(async () => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });
   await createPlatform(DIR, { scope: SCOPE, owners: ["@e2e"] });
-  // npm workspaces link each package into node_modules; junctions also work on Windows without admin rights
-  mkdirSync(join(DIR, "node_modules", SCOPE), { recursive: true });
-  for (const pkg of PACKAGES)
-    symlinkSync(join(DIR, "packages", pkg), join(DIR, "node_modules", SCOPE, pkg), "junction");
+  linkWorkspaces(DIR, SCOPE, ORG_PACKAGES);
   await addTestModule();
 });
 afterAll(() => rmSync(DIR, { recursive: true, force: true }));

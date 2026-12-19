@@ -21,6 +21,7 @@ beforeEach(() => {
     `import { x } from "@scope/qa-config";\nimport { y } from "@scope/qa-config";\n`,
   );
   write(join(FROM, "products", "__product__", "README.md"), "# __product__\n");
+  write(join(FROM, "dot.gitignore"), ".env\n");
 });
 afterEach(() => rmSync(DIR, { recursive: true, force: true }));
 
@@ -36,7 +37,7 @@ describe("copyTemplate", () => {
   it("copies every file, replacing in contents and paths", async () => {
     const result = await copyTemplate(FROM, TO, { "@scope/": "@acme-qa/", __product__: "shop" });
     expect(result).toEqual({
-      created: ["package.json", "products/shop/README.md", "src/index.ts"],
+      created: [".gitignore", "package.json", "products/shop/README.md", "src/index.ts"],
       kept: [],
     });
     expect(read("package.json")).toBe(`{ "name": "@acme-qa/qa-data" }\n`);
@@ -50,7 +51,7 @@ describe("copyTemplate", () => {
 
     const again = await copyTemplate(FROM, TO, { "@scope/": "@acme-qa/" });
     expect(again.created).toEqual([]);
-    expect(again.kept).toHaveLength(3);
+    expect(again.kept).toHaveLength(4);
     expect(read("src/index.ts")).toBe("// changed by the team\n");
   });
 
@@ -58,7 +59,7 @@ describe("copyTemplate", () => {
     write(join(TO, "package.json"), "{}\n");
     const result = await copyTemplate(FROM, TO);
     expect(result.kept).toEqual(["package.json"]);
-    expect(result.created).toHaveLength(2);
+    expect(result.created).toHaveLength(3);
     expect(read("package.json")).toBe("{}\n");
   });
 

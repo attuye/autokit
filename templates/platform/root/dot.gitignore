@@ -1,0 +1,14 @@
+node_modules/
+
+# Secrets: copy .env.example to .env and fill it in locally; CI uses repository secrets
+.env
+.env.*
+!.env.example
+
+# AutoKit's run history, reports and saved sessions (session cookies: treat them like passwords)
+.autokit/
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/

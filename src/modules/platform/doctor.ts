@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { type CheckResult, readDotEnv } from "../doctor/checks.js";
 import { PLATFORM_CONFIG, PlatformConfigError, type PlatformConfig, readPlatformConfig } from "./config.js";
@@ -17,6 +17,28 @@ const folders = (dir: string) =>
         .filter((e) => e.isDirectory())
         .map((e) => e.name)
     : [];
+
+// The root config from init: platformDefaults brings the AutoKit reporter and retries, platformProjects() the modules
+function checkPlaywrightConfig(root: string): CheckResult {
+  const file = join(root, "playwright.config.ts");
+  if (!existsSync(file)) {
+    return fail("playwright.config.ts is missing", "Restore it from git: init --platform wrote it");
+  }
+  const text = readFileSync(file, "utf8");
+  if (!text.includes("platformProjects(")) {
+    return warn(
+      "playwright.config.ts does not use platformProjects(): modules added later will not run",
+      "Set projects: platformProjects(), imported from the qa-playwright package",
+    );
+  }
+  if (!text.includes("platformDefaults")) {
+    return warn(
+      "playwright.config.ts does not use platformDefaults: no AutoKit reporter or retries",
+      "Spread ...platformDefaults into defineConfig, imported from the qa-playwright package",
+    );
+  }
+  return ok("playwright.config.ts uses platformDefaults and platformProjects()");
+}
 
 // Every product and module in the config has its folder, and every folder is in the config
 function checkFolders(root: string, config: PlatformConfig): CheckResult[] {
@@ -137,6 +159,7 @@ export async function platformChecks(root: string): Promise<CheckResult[]> {
     ok(
       `${PLATFORM_CONFIG}: ${Object.keys(config.products).length} product(s), ${modules} module(s), ${Object.keys(config.teams).length} team(s)`,
     ),
+    checkPlaywrightConfig(root),
     ...checkFolders(root, config),
     ...checkImports(root, config),
     await checkCodeowners(root),

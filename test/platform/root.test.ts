@@ -51,7 +51,7 @@ describe("platform root template", () => {
 
   it("adds a CI workflow: checks and affected modules on pull requests, every module on main", () => {
     const workflow = read(".github/workflows/qa.yml");
-    expect(workflow).toContain("npx autokit sync --check");
+    expect(workflow).toContain("npx autokit doctor --platform");
     expect(workflow).toContain('npx autokit run --affected --base "origin/$BASE"');
     expect(workflow).toContain("fetch-depth: 0");
     expect(workflow).toMatch(/run: npx autokit run\n/);

@@ -115,6 +115,23 @@ try {
   run(`${autokit} sync --check`, platform);
   check(true, "sync --check passes after the add commands");
 
+  // doctor --platform passes, and fails on an import across products (the design doc's acceptance test)
+  run(`${autokit} doctor --platform`, platform);
+  check(true, "doctor --platform passes");
+  const cross = join(platform, "products", "demo", "modules", "smoke", "api", "cross.spec.ts");
+  writeFileSync(cross, 'import { OtherApi } from "@smoke-qa/other";\n');
+  let doctorOutput = "";
+  try {
+    execSync(`${autokit} doctor --platform`, { cwd: platform, env, encoding: "utf8", stdio: "pipe" });
+  } catch (err) {
+    doctorOutput = err.stdout ?? "";
+  }
+  rmSync(cross);
+  check(
+    doctorOutput.includes("cross.spec.ts:1 imports @smoke-qa/other"),
+    "doctor --platform fails on an import across products",
+  );
+
   // Use the packed AutoKit: during a release this version is not on npm yet
   const platformPkg = JSON.parse(readFileSync(join(platform, "package.json"), "utf8"));
   platformPkg.devDependencies[name] = `file:${join(dir, tarball)}`;

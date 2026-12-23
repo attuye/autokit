@@ -215,7 +215,7 @@ A module is one area of a product that one team tests. `add module` creates `pro
 - A module belongs to its team's GitHub team, and a product's shared package to every team with a module in it.
 - The platform owners (`--owners` at init) own `packages/` and everything else, including modules whose team has no GitHub team yet. The file says which ones, in comments.
 - After editing `autokit.platform.json` by hand, for example to move a module to another team, run `npx autokit sync`.
-- In CI, `npx autokit sync --check` changes nothing and fails when CODEOWNERS is missing or out of date, listing the rules that differ.
+- In CI, `npx autokit doctor --platform` changes nothing and fails when CODEOWNERS is missing or out of date, listing the rules that differ.
 - A CODEOWNERS that AutoKit did not write is left alone; `sync --force` replaces it.
 
 For GitHub to request reviews, each team needs write access to the repository; to make reviews required, turn on "Require review from Code Owners" in the branch protection rules.
@@ -246,7 +246,7 @@ npx autokit run --team payments -- --headed       # after --: passed on to Playw
 
 `init --platform` writes a GitHub Actions workflow once; it is yours to change, and AutoKit never rewrites it.
 
-- **Pull requests:** `tsc --noEmit`, `autokit sync --check`, then `autokit run --affected` against the pull request's base branch.
+- **Pull requests:** `tsc --noEmit`, `autokit doctor --platform`, then `autokit run --affected` against the pull request's base branch.
 - **Pushes to main, every night, and by hand:** every module, then `autokit report`; the report and Playwright's report are uploaded as artifacts.
 
 The tests read their settings from one repository secret, `QA_ENV`: in **Settings → Secrets and variables → Actions**, add it with the whole `.env` for CI as its value (the lines of `.env.example` with CI's values). One secret means a new product needs no workflow change. Pull requests from forks get no secrets, so their tests cannot run.
@@ -265,6 +265,27 @@ Checks the things that commonly go wrong, and explains how to fix each one:
 - `.autokit/` isn't in `.gitignore`, so session cookies could be committed
 - a saved session is missing
 - an API base URL variable isn't set. When that happens, the generated API tests use the spec's default server, which may be a public one.
+  In a QA platform, doctor checks from the platform's root wherever you run it, and adds a **Platform** section:
+
+| Check                                                                                           | When it is wrong                          |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `autokit.platform.json` is valid                                                                | ✖ every problem in the file is listed     |
+| `playwright.config.ts` uses `platformDefaults` and `platformProjects()`                         | ⚠ new modules or the reporter are missing |
+| every product and module has its folder                                                         | ✖                                         |
+| every folder under `products/` is registered                                                    | ⚠ its tests never run                     |
+| every import follows the dependency rules (below)                                               | ✖ with the file, line and what to do      |
+| `.github/CODEOWNERS` matches `autokit.platform.json`                                            | ✖ run `npx autokit sync`                  |
+| each product's `<PRODUCT>_API_BASE_URL` is set, in `.env` (or `QA_ENV_FILE`) or the environment | ⚠ (UI tests are skipped without `_WEB_`)  |
+
+The dependency rules keep products and teams independent: every import points down a level, never sideways or up.
+
+| Code in                                     | May import                                               |
+| ------------------------------------------- | -------------------------------------------------------- |
+| a module (`products/shop/modules/checkout`) | `@acme-qa/shop`, the organization packages, npm packages |
+| a product package (`products/shop/shared`)  | the organization packages, npm packages                  |
+| an organization package (`packages/qa-*`)   | the other organization packages, npm packages            |
+
+A relative import that leaves its own folder (`../../search/helpers`) and a deep import into a package (`@acme-qa/qa-config/src/http`) count as breaking the rules too. `npx autokit doctor --platform` runs only these checks; the CI workflow uses it, so a pull request that breaks a rule fails.
 
 ---
 
@@ -766,6 +787,7 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] Products and modules in a QA platform (`add product`, `add module`)
 - [x] Team ownership in CODEOWNERS (`sync`)
 - [x] Run by product, module, team or change (`run --affected`), with a CI workflow
+- [x] Platform checks in `doctor`: dependency rules, folders, CODEOWNERS, `.env`
 
 ---
 

@@ -1,6 +1,6 @@
 # Written once by "autokit init --platform". It is yours to change: AutoKit never rewrites it.
 #
-# Pull requests: typecheck, CODEOWNERS check, then only the modules the change can affect.
+# Pull requests: typecheck, platform checks (autokit doctor --platform), then only the modules the change can affect.
 # main, every night and by hand: every module, plus the AutoKit report.
 #
 # Settings > Secrets and variables > Actions needs one secret, QA_ENV: the whole .env for CI, as text
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Typecheck and CODEOWNERS
+    name: Typecheck and platform checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -33,7 +33,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npx autokit sync --check
+      # Dependency rules, folders, CODEOWNERS and the root config: fails the pull request when one is broken
+      - run: npx autokit doctor --platform
 
   affected:
     name: Tests this change can affect

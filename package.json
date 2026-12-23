@@ -46,6 +46,7 @@
     "dev": "tsx src/cli/index.ts",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc && node scripts/copy-templates.mjs",
+    "typecheck": "tsc --noEmit && tsc -p test && tsc -p templates/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "knip": "knip",

@@ -7,6 +7,10 @@ export interface TestRecord {
   title: string;
   file: string;
   project: string;
+  // From the project's metadata in a QA platform (defineModuleProject); absent elsewhere
+  product?: string;
+  module?: string;
+  team?: string;
   outcome: "expected" | "unexpected" | "flaky" | "skipped";
   retries: number;
   durationMs: number;
@@ -30,6 +34,14 @@ export interface FlakyReporterOptions {
 const stripAnsi = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
 const LOCATOR_LINE = /^\s*Locator: (.+)$/m;
 const WAITING_LINE = /waiting for (.+)$/m;
+
+// product, module and team from a platform project's metadata; strings only, so other metadata is ignored
+export function ownershipOf(
+  metadata: Record<string, unknown> | undefined,
+): Pick<TestRecord, "product" | "module" | "team"> {
+  const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  return { product: text(metadata?.product), module: text(metadata?.module), team: text(metadata?.team) };
+}
 
 // Distinguishes "the locator is broken" from "the element was found but the assertion failed"
 export function locatorFailure(msg: string): { locator: string; issue: "not-found" | "ambiguous" } | undefined {
@@ -74,7 +86,8 @@ export default class FlakyReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult) {
     // Called once per attempt; the last call holds the final outcome
-    const project = test.parent.project()?.name ?? "";
+    const projectConfig = test.parent.project();
+    const project = projectConfig?.name ?? "";
     const file = relative(this.rootDir, test.location.file).replace(/\\/g, "/");
     const title = test.titlePath().slice(3).join(" › ");
     const key = `${project}|${file}|${title}`;
@@ -88,6 +101,7 @@ export default class FlakyReporter implements Reporter {
       title,
       file,
       project,
+      ...ownershipOf(projectConfig?.metadata),
       outcome: test.outcome(),
       retries: result.retry,
       durationMs: (prev?.durationMs ?? 0) + result.duration,

@@ -11,6 +11,7 @@ export interface BaseTestFixtures {
   checkAccessibility: (page: Page, options?: A11yOptions) => Promise<void>;
   failOnPageErrors: void;
   recordDataSeed: void;
+  recordOwnership: void;
 }
 
 export interface BaseWorkerFixtures {
@@ -26,7 +27,7 @@ function trackPageErrors(page: Page, log: string[]): void {
 export const baseTest = base.extend<BaseTestFixtures, BaseWorkerFixtures>({
   // DATA_SEED=<n> replays the random data of an earlier run; otherwise each worker gets a random seed
   dataSeed: [
-    async ({}, use) => {
+    async ({ }, use) => {
       const seed = Number(process.env.DATA_SEED);
       if (Number.isInteger(seed)) seedData(seed);
       await use(getDataSeed());
@@ -43,9 +44,28 @@ export const baseTest = base.extend<BaseTestFixtures, BaseWorkerFixtures>({
     { auto: true },
   ],
 
+  // Product, module and team as annotations, from the project's metadata (defineModuleProject), so other reporters
+  // can group by them without meta() calls. The names follow reporting-labs' keys: product → component,
+  // module → feature, team → team. AutoKit's own reporter reads the project metadata directly.
+  recordOwnership: [
+    async ({ }, use, testInfo) => {
+      const { product, module, team } = testInfo.project.metadata as Record<string, unknown>;
+      const add = (type: string, value: unknown) => {
+        if (typeof value === "string" && value && !testInfo.annotations.some((a) => a.type === type)) {
+          testInfo.annotations.push({ type, description: value });
+        }
+      };
+      add("component", product);
+      add("feature", module);
+      add("team", team);
+      await use();
+    },
+    { auto: true },
+  ],
+
   allowPageErrors: [false, { option: true }],
 
-  pageErrorLog: async ({}, use) => {
+  pageErrorLog: async ({ }, use) => {
     await use([]);
   },
 
@@ -65,7 +85,7 @@ export const baseTest = base.extend<BaseTestFixtures, BaseWorkerFixtures>({
     { auto: true },
   ],
 
-  checkAccessibility: async ({}, use, testInfo) => {
+  checkAccessibility: async ({ }, use, testInfo) => {
     await use((page, options) => expectAccessible(page, testInfo, options));
   },
 });

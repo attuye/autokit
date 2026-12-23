@@ -195,6 +195,17 @@ describe("qa-playwright template: baseTest in a Playwright run", () => {
     expect(seeded.annotations).toContainEqual({ type: "data-seed", description: "7" });
   });
 
+  it("adds product, module and team as annotations, in reporting-labs' names", () => {
+    const annotations = result("uses the seed from DATA_SEED and the module settings").annotations;
+    expect(annotations).toEqual(
+      expect.arrayContaining([
+        { type: "component", description: "shop" },
+        { type: "feature", description: "order" },
+        { type: "team", description: "team-a" },
+      ]),
+    );
+  });
+
   it("fails a test whose page threw, naming the error", () => {
     const failed = result("fails when the page threw an error");
     expect(failed.status).toBe("failed");

@@ -72,7 +72,7 @@ try {
   const installed = join(project, "node_modules", ...name.split("/"));
   check(
     existsSync(join(installed, "dist", "templates", "platform", "README.md")) &&
-    existsSync(join(installed, "dist", "templates", "platform", "root", "dot.github", "workflows", "qa.yml")),
+      existsSync(join(installed, "dist", "templates", "platform", "root", "dot.github", "workflows", "qa.yml")),
     "platform templates are packaged, the CI workflow too",
   );
 
@@ -103,7 +103,7 @@ try {
   const platformConfig = JSON.parse(readFileSync(join(platform, "autokit.platform.json"), "utf8"));
   check(
     platformConfig.products.demo?.modules.smoke?.team === "core" &&
-    existsSync(join(platform, "products", "demo", "modules", "smoke", "api", "smoke.example.spec.ts")),
+      existsSync(join(platform, "products", "demo", "modules", "smoke", "api", "smoke.example.spec.ts")),
     "add product and add module created the product, the module and its team",
   );
   check(
@@ -163,7 +163,9 @@ try {
   );
   // autokit run picks the project from --team and passes the file filter after -- on to Playwright
   run(`${autokit} run --team core -- packages.spec.ts`, platform);
-  const platformRuns = readFileSync(join(platform, ".autokit", "runs.jsonl"), "utf8").trim().split("\n");
+  const platformRuns = readFileSync(join(platform, ".autokit", "runs.jsonl"), "utf8")
+    .trim()
+    .split("\n");
   const recorded = JSON.parse(platformRuns.at(-1)).tests[0];
   check(
     recorded?.product === "demo" && recorded.module === "smoke" && recorded.team === "core",

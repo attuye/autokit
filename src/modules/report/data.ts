@@ -102,7 +102,7 @@ export interface OwnershipOptions {
   teams: string[];
 }
 
-const moduleKey = (t: Pick<TestRecord, "product" | "module">) => `${t.product}/${t.module}`;
+export const moduleKey = (t: Pick<TestRecord, "product" | "module">) => `${t.product}/${t.module}`;
 
 const sortedUnique = (values: (string | undefined)[]) =>
   [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));

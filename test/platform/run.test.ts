@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../../src/modules/platform/addModule.js";
@@ -30,7 +31,7 @@ beforeAll(async () => {
 afterAll(() => rmSync(REPO, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 beforeEach(() => {
   vi.restoreAllMocks();
-  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => { });
 });
 
 describe("changedFiles", () => {
@@ -72,6 +73,21 @@ describe("runPlatform --list", () => {
     expect(await runPlatform({ cwd: DIR, affected: true, base: "main", teams: ["payments"] })).toBe(0);
     expect(log().at(-1)).toBe("Nothing to run: no change affects a selected module");
     git("stash", "pop", "-q");
+  });
+
+  it("explains a platform whose packages are not installed yet", async () => {
+    // Outside AutoKit's folder, so Node cannot find AutoKit's own @playwright/test by walking up
+    const fresh = mkdtempSync(join(tmpdir(), "autokit-run-"));
+    try {
+      await createPlatform(fresh, { scope: "@acme-qa", owners: ["@acme/qa-leads"] });
+      await createProduct(fresh, "shop");
+      await createModule(fresh, { product: "shop", module: "checkout" });
+      await expect(runPlatform({ cwd: fresh })).rejects.toThrow(
+        '@playwright/test is not installed in this platform. Run "npm install"',
+      );
+    } finally {
+      rmSync(fresh, { recursive: true, force: true });
+    }
   });
 
   it("stops on a team the platform does not have", async () => {

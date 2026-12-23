@@ -66,7 +66,12 @@ export async function runPlatform(opts: RunOptions): Promise<number> {
   if (opts.list) return 0;
 
   // Playwright's own CLI, run with node: no shell, so arguments arrive as given on Windows too
-  const cli = createRequire(join(root, "package.json")).resolve("@playwright/test/cli");
+  let cli: string;
+  try {
+    cli = createRequire(join(root, "package.json")).resolve("@playwright/test/cli");
+  } catch {
+    throw new Error(`@playwright/test is not installed in this platform. Run "npm install" in ${root} first.`);
+  }
   const args = [cli, "test", ...projects.map((p) => `--project=${p.project}`), ...(opts.playwrightArgs ?? [])];
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd: root, stdio: "inherit" });

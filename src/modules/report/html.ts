@@ -8,6 +8,9 @@ import {
   type Area,
   type FailureGroupView,
   type FullReport,
+  type ModuleSummary,
+  moduleKey,
+  type OwnershipOptions,
   type PerfReport,
   type PerfScenarioView,
   type ReportData,
@@ -91,6 +94,7 @@ ul.plain{margin:6px 0 0;padding-left:18px}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
 .chip.active{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.owner{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px}
 .search{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;min-width:240px}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -197,13 +201,37 @@ function slowRow(t: SlowTest, max: number): string {
   return `<div class="bar-row"><div class="bar-name">${esc(t.title)}<small>${esc(t.file)}${tag}</small></div><div class="bar"><span style="width:${Math.max(3, (t.medianMs / max) * 100).toFixed(0)}%"></span></div><div class="num">${esc(formatMs(t.medianMs))}</div></div>`;
 }
 
+// In a QA platform each row carries its product, module and team, for the filters
+function ownerAttrs(t: { product?: string; module?: string; team?: string }): string {
+  if (!t.product || !t.module) return "";
+  return ` data-product="${esc(t.product)}" data-module="${esc(moduleKey(t))}" data-team="${esc(t.team ?? "")}"`;
+}
+
 function testRow(t: TestRecord): string {
   const s = STATUS[t.outcome];
-  const text = `${t.title} ${t.file} ${t.project} ${t.error ?? ""}`.toLowerCase();
+  const text = `${t.title} ${t.file} ${t.project} ${t.team ?? ""} ${t.error ?? ""}`.toLowerCase();
   const error = t.error
     ? `<details><summary>${esc(t.error.slice(0, 90))}${t.error.length > 90 ? "…" : ""}</summary><pre>${esc(t.error)}</pre></details>`
     : "";
-  return `<tr data-status="${s.cls}" data-ms="${t.durationMs}" data-text="${esc(text)}"><td><span class="pill ${s.cls}">${s.label}</span></td><td>${esc(t.title)}${error}</td><td class="file">${esc(t.file)}${t.project ? `<br>${esc(t.project)}` : ""}</td><td class="num">${esc(formatMs(t.durationMs))}</td><td class="num">${t.retries}</td></tr>`;
+  const where = [t.project, t.team && `team ${t.team}`].filter(Boolean).join(" · ");
+  return `<tr data-status="${s.cls}" data-ms="${t.durationMs}" data-text="${esc(text)}"${ownerAttrs(t)}><td><span class="pill ${s.cls}">${s.label}</span></td><td>${esc(t.title)}${error}</td><td class="file">${esc(t.file)}${where ? `<br>${esc(where)}` : ""}</td><td class="num">${esc(formatMs(t.durationMs))}</td><td class="num">${t.retries}</td></tr>`;
+}
+
+// Product, Module and Team drop-downs; each narrows the table below together with the chips and the search
+function ownerSelects(o: OwnershipOptions | undefined, keys: (keyof OwnershipOptions)[]): string {
+  if (!o) return "";
+  const name = { products: "product", modules: "module", teams: "team" } as const; // also the row's data-* name
+  return keys
+    .filter((k) => o[k].length)
+    .map(
+      (k) =>
+        `<select class="owner" data-key="${name[k]}" aria-label="Filter by ${name[k]}"><option value="">All ${name[k]}s</option>${o[
+          k
+        ]
+          .map((v) => `<option value="${esc(v)}">${esc(v)}</option>`)
+          .join("")}</select>`,
+    )
+    .join("");
 }
 
 // ---------- performance ----------
@@ -368,23 +396,26 @@ const SCRIPT = `
     });
   }
 
-  function setupTable(panel) {
-    var tbody = panel.querySelector(".tests tbody");
+  function setupTable(section) {
+    var tbody = section.querySelector("table tbody");
     if (!tbody) return;
     var rows = [].slice.call(tbody.querySelectorAll("tr"));
-    var search = panel.querySelector(".search");
-    var count = panel.querySelector(".count");
-    var chips = [].slice.call(panel.querySelectorAll(".chip[data-filter]"));
+    var search = section.querySelector(".search");
+    var count = section.querySelector(".count");
+    var chips = [].slice.call(section.querySelectorAll(".chip[data-filter]"));
+    var selects = [].slice.call(section.querySelectorAll("select.owner"));
     var filter = "all";
 
     function apply() {
-      var q = search.value.trim().toLowerCase(), shown = 0;
+      var q = search ? search.value.trim().toLowerCase() : "", shown = 0;
       rows.forEach(function (r) {
-        var ok = (filter === "all" || r.getAttribute("data-status") === filter) && r.getAttribute("data-text").indexOf(q) >= 0;
+        var ok = (filter === "all" || r.getAttribute("data-status") === filter) &&
+          (r.getAttribute("data-text") || "").indexOf(q) >= 0 &&
+          selects.every(function (s) { return !s.value || r.getAttribute("data-" + s.getAttribute("data-key")) === s.value; });
         r.hidden = !ok;
         if (ok) shown++;
       });
-      count.textContent = shown + " of " + rows.length;
+      if (count) count.textContent = shown + " of " + rows.length;
     }
 
     chips.forEach(function (chip) {
@@ -394,10 +425,12 @@ const SCRIPT = `
         apply();
       });
     });
-    search.addEventListener("input", apply);
+    if (search) search.addEventListener("input", apply);
+    selects.forEach(function (s) { s.addEventListener("change", apply); });
 
     var dir = -1;
-    panel.querySelector(".sort-duration").addEventListener("click", function () {
+    var sort = section.querySelector(".sort-duration");
+    if (sort) sort.addEventListener("click", function () {
       rows.sort(function (a, b) { return dir * (Number(a.getAttribute("data-ms")) - Number(b.getAttribute("data-ms"))); });
       dir = -dir;
       rows.forEach(function (r) { tbody.appendChild(r); });
@@ -407,7 +440,7 @@ const SCRIPT = `
   }
 
   window.addEventListener("hashchange", function () { show(); window.scrollTo(0, 0); });
-  panels.forEach(setupTable);
+  [].slice.call(document.querySelectorAll("section.filterable")).forEach(setupTable);
   show();
 })();
 `;
@@ -471,10 +504,11 @@ function areaPanel(area: Area, d: ReportData | undefined): string {
 
   ${d.slow.length ? `<section class="card"><h2>Slowest ${label} tests</h2>${d.slow.map((t) => slowRow(t, maxSlow)).join("")}</section>` : ""}
 
-  <section class="card">
+  <section class="card filterable">
     <h2>All ${label} tests <span class="muted count"></span></h2>
     <div class="toolbar">
       ${chip("all", "All", r.total)}${chip("fail", "Failed", r.failed)}${chip("flaky", "Flaky", r.flaky)}${chip("pass", "Passed", r.passed)}${chip("skip", "Skipped", r.skipped)}
+      ${ownerSelects(d.ownership, ["products", "modules", "teams"])}
       <input class="search" type="search" placeholder="Search tests, files, errors…" aria-label="Search ${label} tests">
     </div>
     <table class="tests">
@@ -501,6 +535,26 @@ function areaCard(area: Area, d: ReportData | undefined): string {
   </a>`;
 }
 
+// One row per module, from its latest run, with a Team filter: how each team's modules are doing
+function modulesCard(modules: ModuleSummary[] | undefined): string {
+  if (!modules?.length) return "";
+  const teams = [...new Set(modules.map((m) => m.team).filter((t): t is string => !!t))].sort();
+  const row = (m: ModuleSummary) => {
+    const s = runStatus(m);
+    const ran = m.passed + m.flaky + m.failed;
+    return `<tr${ownerAttrs(m)}><td><strong>${esc(m.product)}</strong> / ${esc(m.module)}</td><td>${m.team ? esc(m.team) : `<span class="muted">no team</span>`}</td><td><span class="pill ${s.cls}">${s.text}</span></td><td class="num">${ran ? pct(m.passRate) : "–"}</td><td class="num">${m.total}</td><td class="num">${m.failed}</td><td class="num">${m.flaky}</td><td class="file">${esc(when(m.startedAt))}</td></tr>`;
+  };
+  return `
+  <section class="card filterable">
+    <h2>By module <span class="muted count"></span></h2>
+    ${teams.length ? `<div class="toolbar">${ownerSelects({ products: [], modules: [], teams }, ["teams"])}</div>` : ""}
+    <table class="modules">
+      <thead><tr><th>Module</th><th>Team</th><th>Status</th><th class="num">Pass rate</th><th class="num">Tests</th><th class="num">Failed</th><th class="num">Flaky</th><th>Latest run</th></tr></thead>
+      <tbody>${modules.map(row).join("")}</tbody>
+    </table>
+  </section>`;
+}
+
 function overviewPanel(f: FullReport): string {
   const items = [
     ...AREAS.flatMap((a) => {
@@ -516,6 +570,7 @@ function overviewPanel(f: FullReport): string {
   ];
   return `
   <div class="grid-areas">${AREAS.map((a) => areaCard(a, f[a])).join("")}${perfOverviewCard(f.perf)}</div>
+  ${modulesCard(f.modules)}
   <section class="card"><h2>Needs attention</h2>${items.length ? items.join("") : `<div class="empty">Nothing needs attention: the latest runs are clean.</div>`}</section>`;
 }
 

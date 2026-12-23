@@ -696,6 +696,32 @@ One self-contained HTML file: no server, no internet, easy to share or attach to
 A test counts as **API** when its Playwright project or file path contains `api`. Setup tests are left out, and everything else counts as **UI**.
 
 The report has light and dark themes, prints cleanly, and keeps the selected tab in the URL (`report.html#perf`), so a link opens the same tab.
+**In a QA platform** (`init --platform`), the reporter also records each test's product, module and team, and the report adds:
+
+- **By module** on Overview: one row per module with its team, status, pass rate, failed and flaky counts, and the date of the run it comes from, with a Team filter. Each module shows its own latest run, so a run of only some modules (`run --affected`, `run --team`) does not hide the others.
+- **Product, Module and Team filters** on the UI and API test tables. They work together with the status chips and the search box.
+
+### With other reporters, such as reporting-labs
+
+In a QA platform, `baseTest` adds every test's product, module and team as Playwright annotations: `component` (product), `feature` (module) and `team`. Reporters that read annotations group by them with no change to your tests. [reporting-labs](https://github.com/naveenautomationlabs/reporting-labs), for example, reads exactly these names, so its Feature tab and Team filter work at once. To use it next to AutoKit's report:
+
+```bash
+npm i -D reporting-labs
+```
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  ...platformDefaults,
+  projects: platformProjects(),
+  reporter: [
+    ...platformDefaults.reporter,
+    ["reporting-labs", { open: "never", dimensions: ["priority", "feature", "owner", "team"] }],
+  ],
+});
+```
+
+Add `reporting-labs/` to `.gitignore`: it writes its report there on every run. AutoKit does not depend on it; any reporter that reads annotations works the same way.
 
 | Option              | Description                                  |
 | ------------------- | -------------------------------------------- |
@@ -788,6 +814,7 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] Team ownership in CODEOWNERS (`sync`)
 - [x] Run by product, module, team or change (`run --affected`), with a CI workflow
 - [x] Platform checks in `doctor`: dependency rules, folders, CODEOWNERS, `.env`
+- [x] Report by product, module and team, with annotations other reporters can read
 
 ---
 

@@ -4,6 +4,7 @@ import { expect, test } from "@scope/__product__";
 // so every module of __product__ can use them.
 test.describe("__module__: API", () => {
   test("the API is up", async ({ api }) => {
-    expect(await api.health.status()).toBe(200);
+    // Change the path to __product__'s health or status endpoint
+    expect(await api.raw("get", "/health")).toHaveStatus(200);
   });
 });

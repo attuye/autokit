@@ -67,6 +67,13 @@ beforeAll(async () => {
       `  await expect(session.getToken()).rejects.toThrow("MyShopSession.login() is not written yet");`,
       `});`,
       ``,
+      `test("reuses one session per user, and sends raw requests", async ({ api }) => {`,
+      `  const credentials = { email: "qa@example.com", password: "x" };`,
+      `  expect(api.session(credentials)).toBe(api.session({ ...credentials, email: "QA@example.com" }));`,
+      `  expect(api.session(credentials)).not.toBe(api.session({ ...credentials, password: "y" }));`,
+      `  expect(await api.raw("get", "/missing")).toHaveStatus(404);`,
+      `});`,
+      ``,
     ].join("\n"),
   );
 });
@@ -96,7 +103,11 @@ describe("the product template", () => {
   }, 60_000);
 
   it("gives module tests working fixtures", () => {
-    expect(results.filter((t) => t.file === "fixtures.spec.ts").map((t) => t.status)).toEqual(["expected", "expected"]);
+    expect(results.filter((t) => t.file === "fixtures.spec.ts").map((t) => t.status)).toEqual([
+      "expected",
+      "expected",
+      "expected",
+    ]);
   });
 });
 

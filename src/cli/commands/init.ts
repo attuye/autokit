@@ -15,7 +15,10 @@ export function registerInit(program: Command): void {
     .option("--force", "overwrite an existing autokit.ui.json (with --platform: allow other files in the folder)")
     .option("--platform", "create a QA platform: shared packages, products and modules, in this (empty) folder")
     .option("--scope <scope>", "with --platform: npm scope for the repository's packages, e.g. @acme-qa")
-    .option("--owners <users>", "with --platform: GitHub users or teams who own the shared packages")
+    .option(
+      "--owners <users>",
+      "with --platform: GitHub users or teams who own the shared packages (the @ is optional)",
+    )
     .action(
       async (opts: {
         yes?: boolean;

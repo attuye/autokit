@@ -7,4 +7,5 @@ export { __Product__Api, create__Product__Api } from "./api/client";
 export { __Product__Session } from "./api/session";
 export { HealthClient } from "./api/clients/health";
 export * from "./data";
+export type { Credentials, RawResponse } from "@scope/qa-api-client";
 export * from "./pages";

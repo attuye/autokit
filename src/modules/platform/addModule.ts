@@ -7,6 +7,7 @@ import {
   addTeam,
   findPlatformRoot,
   isValidGithub,
+  normalizeGithub,
   PLATFORM_CONFIG,
   type PlatformConfig,
   readPlatformConfig,
@@ -125,13 +126,14 @@ export async function runAddModule(opts: AddModuleOptions): Promise<void> {
     team = team || undefined;
 
     // A new team gets its GitHub team for CODEOWNERS: the flag, or a question that may be left empty
-    let teamGithub = opts.teamGithub?.trim();
+    let teamGithub = opts.teamGithub === undefined ? undefined : normalizeGithub(opts.teamGithub);
     if (team && !config.teams[team] && teamGithub === undefined && rl) {
       // The example uses the owners' GitHub organization when there is one: @acme/qa-leads → @acme/<team>
       const org = config.owners.find((o) => o.includes("/"))?.split("/")[0] ?? "@your-org";
-      teamGithub = await ask(`GitHub team for "${team}", e.g. ${org}/${team}; empty to add it later`);
+
+      teamGithub = normalizeGithub(await ask(`GitHub team for "${team}", e.g. ${org}/${team}; empty to add it later`));
       while (teamGithub && !isValidGithub(teamGithub)) {
-        teamGithub = await ask(`Please enter a GitHub @org/team, or leave it empty`);
+        teamGithub = normalizeGithub(await ask(`Please enter a GitHub @org/team, or leave it empty`));
       }
     }
 

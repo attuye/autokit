@@ -18,6 +18,8 @@ While AutoKit is in 0.x, a minor version (0.1 → 0.2) may include breaking chan
 - `autokit doctor` in a QA platform adds a Platform section: a valid `autokit.platform.json`, the root Playwright config, every product and module folder present and registered, imports that follow the dependency rules (modules use only their product and the organization packages; products only the organization packages), CODEOWNERS up to date, and each product's `.env` variables. `doctor --platform` runs only these checks, and the CI workflow uses it.
 - In a QA platform the AutoKit reporter records each test's product, module and team, and the report adds a By module table on Overview (each module from its own latest run, with a Team filter) and Product, Module and Team filters on the UI and API test tables.
 - The platform's `baseTest` adds product, module and team to every test as annotations (`component`, `feature`, `team`), so reporters such as reporting-labs can group by them without changes to the tests.
+- `qa-playwright` adds the status matchers `toHaveStatus` (raw responses and API errors) and `toFailWithStatus` (a call that should fail); the product template adds `api.raw()` for negative tests and reuses one session per user. Found by moving etm-qa-platform's tests onto the scaffold.
+- `--owners` and `--team-github` accept GitHub handles without the `@`, which PowerShell would otherwise read as a variable.
 - The platform's `playwright.config.ts` reads `autokit.platform.json` on every run (`platformProjects()`), so a new module needs no config change.
 - The package smoke test creates a platform from the packed package with `init --platform`, `add product` and `add module`, installs it and runs a test in it.
 

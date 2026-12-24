@@ -1,6 +1,8 @@
-import { test as base, expect, type Page } from "@playwright/test";
+// import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
 import { getDataSeed, seedData } from "@scope/qa-data";
 import { expectAccessible, type A11yOptions } from "./accessibility";
+import { expect } from "./matchers";
 
 export interface BaseTestFixtures {
   /** Uncaught errors from the page's JavaScript during this test. */

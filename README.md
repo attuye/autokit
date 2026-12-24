@@ -142,7 +142,7 @@ packages/               shared by every product
 ├── qa-config/          loadEnv(schema): .env plus environment, checked with zod, clear errors
 ├── qa-api-client/      HttpClient (raw and expect), ApiError, ContractError, BaseSession, ServiceRegistry
 ├── qa-data/            uniqueId, uniqueEmail, seeded faker, boundaries() for boundary tests
-└── qa-playwright/      baseTest fixtures, accessibility checks, defineModuleProject()
+└── qa-playwright/      baseTest fixtures, toHaveStatus and toFailWithStatus, accessibility checks
 products/               one folder per product
 ```
 
@@ -152,6 +152,8 @@ products/               one folder per product
 | `--owners <users>` | GitHub users or teams who own `packages/`, e.g. `@acme/qa-leads` or `attuye` |
 | `--yes`            | No questions: use the flags                                                  |
 | `--force`          | Also run in a folder with other files. Nothing is ever overwritten.          |
+
+In PowerShell, a word that starts with `@` is read as a variable (`@acme` splats `$acme`), so quote it or leave the `@` out: `--owners "@acme/qa-leads"` or `--owners acme/qa-leads`. AutoKit adds a missing `@` to `--owners` and `--team-github`; `--scope` works the same way.
 
 - **No build step.** The shared packages are used as TypeScript source: each `package.json` points `exports` at `src/index.ts`, and Playwright compiles it. Change a shared package and the next test run uses the change.
 - **Safe to run in a new GitHub repository.** An existing `README.md`, `LICENSE` or `.gitignore` is kept; AutoKit adds only the `.gitignore` lines that are missing, such as `.autokit/`.
@@ -199,6 +201,14 @@ A module is one area of a product that one team tests. `add module` creates `pro
 - **Names** of products, modules and teams use lowercase letters, digits and hyphens. They become folder names, Playwright project names (`shop-checkout`) and variable prefixes (`SHOP_`).
 - **Nothing is overwritten.** Both commands check everything first and stop with a clear message when the name is taken or the folder already exists.
 - **Works from any folder** inside the platform.
+  Every product's tests get two status matchers from `qa-playwright`, through the product's `expect`:
+
+```ts
+expect(await api.raw("post", "/orders", { body: {} })).toHaveStatus(400); // a raw response
+await expect(customer.orders.get(otherCustomersOrder)).toFailWithStatus(404); // a call that should fail
+```
+
+On failure they print the request, the status and the response body. `toFailWithStatus` takes the call itself: Playwright's types leave custom matchers out after `.rejects`, so `expect(p).rejects.toHaveStatus(404)` would run but not type-check. The product's `api` also has `raw()` for negative tests, and `api.session(credentials)` returns the same session for the same user, so each worker logs a user in once.
 
 ### Who reviews what: `sync` and CODEOWNERS
 

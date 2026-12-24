@@ -4,7 +4,14 @@ import { basename, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { templatesDir } from "../../core/templates.js";
 import { autokitVersion } from "../../core/version.js";
-import { isValidGithub, isValidScope, newPlatformConfig, PLATFORM_CONFIG, writePlatformConfig } from "./config.js";
+import {
+  isValidGithub,
+  normalizeGithub,
+  isValidScope,
+  newPlatformConfig,
+  PLATFORM_CONFIG,
+  writePlatformConfig,
+} from "./config.js";
 import { copyTemplate } from "./copyTemplate.js";
 import { type SyncState, syncNote, syncPlatform } from "./sync.js";
 
@@ -52,7 +59,7 @@ export function parseOwners(input: string): string[] {
   return input
     .split(/[\s,]+/)
     .filter(Boolean)
-    .map((o) => (o.startsWith("@") ? o : `@${o}`));
+    .map(normalizeGithub);
 }
 
 export async function checkFolder(dir: string, force = false): Promise<void> {

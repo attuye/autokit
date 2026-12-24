@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   newPlatformConfig,
+  normalizeGithub,
   PlatformConfigError,
   readPlatformConfig,
   validatePlatformConfig,
@@ -84,5 +85,13 @@ describe("readPlatformConfig and writePlatformConfig", () => {
     expect(error).toBeInstanceOf(PlatformConfigError);
     expect((error as PlatformConfigError).problems).toHaveLength(2);
     expect((error as Error).message).toMatch(/has 2 problems:/);
+  });
+});
+
+describe("normalizeGithub", () => {
+  it("adds the @ when it is missing, for PowerShell users who leave it out", () => {
+    expect(normalizeGithub("acme/qa-leads")).toBe("@acme/qa-leads");
+    expect(normalizeGithub(" @attuye ")).toBe("@attuye");
+    expect(normalizeGithub("")).toBe("");
   });
 });

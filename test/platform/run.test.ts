@@ -31,7 +31,7 @@ beforeAll(async () => {
 afterAll(() => rmSync(REPO, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 beforeEach(() => {
   vi.restoreAllMocks();
-  vi.spyOn(console, "log").mockImplementation(() => { });
+  vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
 describe("changedFiles", () => {

@@ -15,7 +15,10 @@ export function registerAdd(program: Command): void {
     .description("Add a module to a product: products/<product>/modules/<name> with ui/ and api/ example tests")
     .option("--product <name>", "the product (not needed when the platform has one product)")
     .option("--team <name>", "the team that owns the module; created when it is new")
-    .option("--team-github <team>", "GitHub team of a new team, for CODEOWNERS, e.g. @acme/qa-checkout")
+    .option(
+      "--team-github <team>",
+      "GitHub team of a new team, for CODEOWNERS, e.g. @acme/qa-checkout (the @ is optional)",
+    )
     .option("--yes", "no questions: use the flags; no team unless --team is given")
     .action(async (name: string, opts: { product?: string; team?: string; teamGithub?: string; yes?: boolean }) => {
       const { runAddModule } = await import("../../modules/platform/addModule.js");

@@ -34,6 +34,12 @@ const isValidName = (name: string) => NAME.test(name);
 export const isValidScope = (scope: string) => SCOPE.test(scope);
 export const isValidGithub = (handle: string) => GITHUB.test(handle);
 
+// "acme/qa" → "@acme/qa": the @ is optional on the command line, where PowerShell would read @acme as a variable
+export const normalizeGithub = (handle: string) => {
+  const h = handle.trim();
+  return h && !h.startsWith("@") ? `@${h}` : h;
+};
+
 export class PlatformConfigError extends Error {
   constructor(
     readonly file: string,

@@ -6,3 +6,5 @@ test/fixtures
 .autokit
 package-lock.json
 docs/demo
+# Template Markdown is copied as is: Prettier would turn __NAME__ placeholders into **NAME**
+templates/**/*.md

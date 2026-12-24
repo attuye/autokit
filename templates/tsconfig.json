@@ -1,0 +1,18 @@
+{
+  // For editors and the template type-check test only: not copied into platform repos.
+  // In a platform repo, npm workspaces resolve @scope/...; here "paths" points at the sibling templates.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": {
+      "@scope/__product__": ["./platform/product/shared/src/index.ts"],
+      "@scope/*": ["./platform/packages/*/src/index.ts"]
+    }
+  },
+  "include": ["platform/**/*.ts"]
+}

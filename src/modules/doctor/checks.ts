@@ -300,8 +300,8 @@ function findFiles(dir: string, name: string, depth = 0): string[] {
   });
 }
 
-function readDotEnv(cwd: string): Record<string, string> {
-  const file = join(cwd, ".env");
+// The variables in a .env file (cwd/.env unless a file is given); {} when there is none
+export function readDotEnv(cwd: string, file = join(cwd, ".env")): Record<string, string> {
   if (!existsSync(file)) return {};
   const vars: Record<string, string> = {};
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {

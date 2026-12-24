@@ -36,6 +36,7 @@ export interface ReportData {
   failing: TestStats[];
   slow: SlowTest[];
   tests: TestRecord[];
+  ownership?: OwnershipOptions; // QA platforms only: what the Product, Module and Team filters offer
 }
 
 export function summarize(run: RunRecord): RunSummary {
@@ -89,7 +90,58 @@ export function buildReportData(runs: RunRecord[], project: string, now = new Da
     slow: slowTests(runs).slice(0, 10),
     // Failures first, then flaky, passed, skipped
     tests: [...run.tests].sort((a, b) => order[a.outcome] - order[b.outcome] || a.title.localeCompare(b.title)),
+    ownership: ownershipOptions(run.tests),
   };
+}
+
+// ---------- QA platforms: product, module and team ----------
+
+export interface OwnershipOptions {
+  products: string[];
+  modules: string[]; // "product/module": a module name alone can repeat across products
+  teams: string[];
+}
+
+export const moduleKey = (t: Pick<TestRecord, "product" | "module">) => `${t.product}/${t.module}`;
+
+const sortedUnique = (values: (string | undefined)[]) =>
+  [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
+
+/** The values the filters offer; undefined outside a QA platform, where no test has a product. */
+export function ownershipOptions(tests: TestRecord[]): OwnershipOptions | undefined {
+  const owned = tests.filter((t) => t.product && t.module);
+  if (!owned.length) return undefined;
+  return {
+    products: sortedUnique(owned.map((t) => t.product)),
+    modules: sortedUnique(owned.map(moduleKey)),
+    teams: sortedUnique(owned.map((t) => t.team)),
+  };
+}
+
+export interface ModuleSummary extends Omit<RunSummary, "status"> {
+  product: string;
+  module: string;
+  team?: string;
+  // startedAt: the run this row comes from. A run of only some modules (run --affected, run --team) leaves the
+  // others as they were, so each module shows its own latest run.
+}
+
+/** One row per module, from the latest run that ran it: what a team lead scans. Sorted by product, module. */
+export function moduleSummaries(runs: RunRecord[]): ModuleSummary[] {
+  const rows = new Map<string, ModuleSummary>();
+  for (const run of [...runs].reverse()) {
+    const groups = new Map<string, TestRecord[]>();
+    for (const t of run.tests) {
+      if (!t.product || !t.module || rows.has(moduleKey(t))) continue;
+      groups.set(moduleKey(t), [...(groups.get(moduleKey(t)) ?? []), t]);
+    }
+    for (const [key, tests] of groups) {
+      const { status: _status, ...counts } = summarize({ ...run, tests });
+      const team = tests.find((t) => t.team)?.team;
+      rows.set(key, { product: tests[0].product!, module: tests[0].module!, team, ...counts });
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.product.localeCompare(b.product) || a.module.localeCompare(b.module));
 }
 
 // ---------- areas (tabs) ----------
@@ -115,6 +167,7 @@ export interface FullReport {
   project: string;
   generatedAt: string;
   ui?: ReportData; // undefined = no UI tests in the history
+  modules?: ModuleSummary[]; // QA platforms only: one row per module, UI and API together
   api?: ReportData;
   perf?: PerfReport; // undefined = no k6 results
 }
@@ -129,7 +182,15 @@ export function buildFullReport(
     const own = runs.map((r) => runForArea(r, area)).filter((r) => r.tests.length > 0);
     return own.length ? buildReportData(own, project, now) : undefined;
   };
-  return { project, generatedAt: now.toISOString(), ui: forArea("ui"), api: forArea("api"), perf: buildPerf(perf) };
+  const modules = moduleSummaries(runs);
+  return {
+    project,
+    generatedAt: now.toISOString(),
+    modules: modules.length ? modules : undefined,
+    ui: forArea("ui"),
+    api: forArea("api"),
+    perf: buildPerf(perf),
+  };
 }
 
 // ---------- performance ----------

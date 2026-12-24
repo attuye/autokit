@@ -1,0 +1,21 @@
+{
+  "name": "@scope/platform",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "products/*/shared"
+  ],
+  "scripts": {
+    "test": "playwright test --pass-with-no-tests",
+    "typecheck": "tsc --noEmit",
+    "report": "autokit report",
+    "doctor": "autokit doctor"
+  },
+  "devDependencies": {
+    "@attuye/autokit": "^__AUTOKIT_VERSION__",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  // The tests' own setup: the root tsconfig.json covers src/ only (it builds dist/). Without this file, editors
+  // check test files with default settings, which since TypeScript 6 include no @types packages, so node:fs and
+  // friends show as unknown. Vitest runs the tests; this file is for the editor and "npm run typecheck".
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true,
+    // As Vitest resolves: .js imports find .ts files, @scope/... goes to the platform templates (vitest.config.ts)
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@scope/__product__": ["../templates/platform/product/shared/src/index.ts"],
+      "@scope/*": ["../templates/platform/packages/*/src/index.ts"]
+    },
+    "noUnusedLocals": false,
+    "noUnusedParameters": false
+  },
+  "include": ["**/*.ts"],
+  "exclude": [".tmp"]
+}

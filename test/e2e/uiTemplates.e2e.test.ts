@@ -41,6 +41,7 @@ function outcome(
     notUnique: members.filter((m) => !m.unique).length,
     skipped: 0,
     aiRenamed: 0,
+    aiOverridden: 0,
     flows: flows.length,
     warnings: [],
     members,

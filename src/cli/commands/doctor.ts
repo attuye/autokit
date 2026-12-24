@@ -5,9 +5,10 @@ export function registerDoctor(program: Command): void {
     .command("doctor")
     .description("Check this project's AutoKit setup and explain how to fix problems")
     .option("--json", "output JSON")
-    .action(async (opts: { json?: boolean }) => {
+    .option("--platform", "in a QA platform: only the platform checks (for CI, before browsers are installed)")
+    .action(async (opts: { json?: boolean; platform?: boolean }) => {
       const { runDoctor } = await import("../../modules/doctor/doctor.js");
-      const sections = await runDoctor(process.cwd());
+      const sections = await runDoctor(process.cwd(), { platformOnly: opts.platform });
       const all = sections.flatMap((s) => s.results);
 
       if (opts.json) {

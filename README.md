@@ -16,22 +16,27 @@ AutoKit generates page objects, API tests and k6 performance scripts, analyzes y
 
 ## Features
 
-| Command                  | What it does                                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `autokit init`           | Sets up a project: config file, reporter, retries, `.gitignore`                                                   |
-| `autokit doctor`         | Checks the setup and explains each problem it finds                                                               |
-| `autokit login <url>`    | Saves a logged-in session for scanning protected pages                                                            |
-| `autokit gen-po <url>`   | Generates a Playwright page object from a live page                                                               |
-| `autokit crawl <url>`    | Finds your app's pages and adds them to `autokit.ui.json`                                                         |
-| `autokit gen-ui`         | Generates page objects, fixtures and starter specs for many pages from a config file                              |
-| `autokit gen-api <spec>` | Generates typed API clients, tests and CRUD lifecycle tests from an OpenAPI spec, with response schema validation |
-| `autokit gen-k6 <spec>`  | Generates k6 performance scripts (TypeScript) with load profiles and thresholds                                   |
-| `autokit perf <script>`  | Runs a k6 script and saves its results, including the API's failing responses                                     |
-| `autokit flaky`          | Finds flaky and consistently failing tests, grouped by root cause                                                 |
-| `autokit slow`           | Ranks the slowest tests and shows their share of total test time                                                  |
-| `autokit analyze`        | Explains the latest run: environment problems, regressions, shared root causes                                    |
-| `autokit heal`           | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking                             |
-| `autokit report`         | One self-contained HTML report: Overview · UI · API · Performance                                                 |
+| Command                   | What it does                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `autokit init`            | Sets up a project: config file, reporter, retries, `.gitignore`                                                   |
+| `autokit init --platform` | Creates a QA monorepo for several products, modules and teams, with shared packages                               |
+| `autokit add product`     | Adds a product to a QA monorepo: its shared package and `.env.example` block                                      |
+| `autokit add module`      | Adds a module to a product, with example UI and API tests and an owning team                                      |
+| `autokit sync`            | Regenerates a QA monorepo's `.github/CODEOWNERS`; `--check` fails CI when it is out of date                       |
+| `autokit run`             | Runs a QA monorepo's tests by product, module or team, or only the modules a change can affect                    |
+| `autokit doctor`          | Checks the setup and explains each problem it finds                                                               |
+| `autokit login <url>`     | Saves a logged-in session for scanning protected pages                                                            |
+| `autokit gen-po <url>`    | Generates a Playwright page object from a live page                                                               |
+| `autokit crawl <url>`     | Finds your app's pages and adds them to `autokit.ui.json`                                                         |
+| `autokit gen-ui`          | Generates page objects, fixtures and starter specs for many pages from a config file                              |
+| `autokit gen-api <spec>`  | Generates typed API clients, tests and CRUD lifecycle tests from an OpenAPI spec, with response schema validation |
+| `autokit gen-k6 <spec>`   | Generates k6 performance scripts (TypeScript) with load profiles and thresholds                                   |
+| `autokit perf <script>`   | Runs a k6 script and saves its results, including the API's failing responses                                     |
+| `autokit flaky`           | Finds flaky and consistently failing tests, grouped by root cause                                                 |
+| `autokit slow`            | Ranks the slowest tests and shows their share of total test time                                                  |
+| `autokit analyze`         | Explains the latest run: environment problems, regressions, shared root causes                                    |
+| `autokit heal`            | Finds locators broken by UI changes and proposes fixes, with optional AI tie-breaking                             |
+| `autokit report`          | One self-contained HTML report: Overview · UI · API · Performance                                                 |
 
 ---
 
@@ -108,6 +113,156 @@ It's safe to run more than once: anything already set up is left as it is.
 
 ---
 
+## A QA monorepo for several products: `init --platform`
+
+For organizations that test several products, each split into modules owned by different teams, in one repository.
+
+```bash
+mkdir acme-qa
+cd acme-qa
+npx @attuye/autokit init --platform --scope @acme-qa --owners @acme/qa-leads
+npm install
+npx playwright install chromium
+```
+
+Run it in an empty folder or a freshly created GitHub repository. It creates:
+
+```
+autokit.platform.json   products, modules and the teams that own them
+package.json            npm workspaces, Playwright, TypeScript and AutoKit
+tsconfig.json
+playwright.config.ts    one Playwright project per module
+.env.example            copy to .env; each product adds its own block
+.gitignore              .env, .autokit/ and Playwright output stay out of git
+README.md
+.github/
+├── workflows/qa.yml    CI: checks and affected modules on pull requests, every module on main and nightly
+└── CODEOWNERS          who reviews what, kept in step with autokit.platform.json (autokit sync)
+packages/               shared by every product
+├── qa-config/          loadEnv(schema): .env plus environment, checked with zod, clear errors
+├── qa-api-client/      HttpClient (raw and expect), ApiError, ContractError, BaseSession, ServiceRegistry
+├── qa-data/            uniqueId, uniqueEmail, seeded faker, boundaries() for boundary tests
+└── qa-playwright/      baseTest fixtures, toHaveStatus and toFailWithStatus, accessibility checks
+products/               one folder per product
+```
+
+| Option             | What it does                                                                 |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `--scope <scope>`  | npm scope of the repository's packages, e.g. `@acme-qa` (asked if missing)   |
+| `--owners <users>` | GitHub users or teams who own `packages/`, e.g. `@acme/qa-leads` or `attuye` |
+| `--yes`            | No questions: use the flags                                                  |
+| `--force`          | Also run in a folder with other files. Nothing is ever overwritten.          |
+
+In PowerShell, a word that starts with `@` is read as a variable (`@acme` splats `$acme`), so quote it or leave the `@` out: `--owners "@acme/qa-leads"` or `--owners acme/qa-leads`. AutoKit adds a missing `@` to `--owners` and `--team-github`; `--scope` works the same way.
+
+- **No build step.** The shared packages are used as TypeScript source: each `package.json` points `exports` at `src/index.ts`, and Playwright compiles it. Change a shared package and the next test run uses the change.
+- **Safe to run in a new GitHub repository.** An existing `README.md`, `LICENSE` or `.gitignore` is kept; AutoKit adds only the `.gitignore` lines that are missing, such as `.autokit/`.
+- **Refuses existing projects.** A folder with a `package.json` or an `autokit.platform.json` is left alone.
+- **Pinned to the AutoKit that created it.** The new `package.json` depends on that AutoKit version, so templates and tool always match.
+
+### Add a product: `add product`
+
+```bash
+npx autokit add product shop
+npm install
+```
+
+A product is one app under test with one backend API. `add product shop` creates `products/shop/shared`, the package every module of the product imports as `@acme-qa/shop`:
+
+```
+products/shop/shared/src/
+├── config.ts         loadShopConfig(): SHOP_API_BASE_URL (required), SHOP_WEB_BASE_URL, admin login
+├── api/session.ts    ShopSession: write the product's login() here
+├── api/clients/      one client per API area; HealthClient to start
+├── api/client.ts     ShopApi: all clients together
+├── fixtures.ts       test with api and adminSession fixtures, on top of baseTest
+├── data/             data builders
+└── pages/            page objects
+```
+
+It also adds a `# shop` block to `.env.example` and the product to `autokit.platform.json`. Run `npm install` afterwards so npm links the new package, and copy the new lines into your `.env`.
+
+### Add a module: `add module`
+
+```bash
+npx autokit add module checkout --product shop --team payments --team-github @acme/qa-payments
+npx playwright test --project=shop-checkout
+```
+
+A module is one area of a product that one team tests. `add module` creates `products/shop/modules/checkout` with `ui/` and `api/` example tests that import only from `@acme-qa/shop`, and registers the module in `autokit.platform.json`. `playwright.config.ts` reads that file on every run, so the new Playwright project `shop-checkout` exists at once and nothing else needs changing.
+
+| Option                 | What it does                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `--product <name>`     | The product. Not needed when the platform has only one (asked if missing)         |
+| `--team <name>`        | The team that owns the module. A new team is created (asked if missing)           |
+| `--team-github <team>` | GitHub team of a new team, used for CODEOWNERS. May be left empty and added later |
+| `--yes`                | No questions: use the flags; the module has no team unless `--team` is given      |
+
+- **Names** of products, modules and teams use lowercase letters, digits and hyphens. They become folder names, Playwright project names (`shop-checkout`) and variable prefixes (`SHOP_`).
+- **Nothing is overwritten.** Both commands check everything first and stop with a clear message when the name is taken or the folder already exists.
+- **Works from any folder** inside the platform.
+  Every product's tests get two status matchers from `qa-playwright`, through the product's `expect`:
+
+```ts
+expect(await api.raw("post", "/orders", { body: {} })).toHaveStatus(400); // a raw response
+await expect(customer.orders.get(otherCustomersOrder)).toFailWithStatus(404); // a call that should fail
+```
+
+On failure they print the request, the status and the response body. `toFailWithStatus` takes the call itself: Playwright's types leave custom matchers out after `.rejects`, so `expect(p).rejects.toHaveStatus(404)` would run but not type-check. The product's `api` also has `raw()` for negative tests, and `api.session(credentials)` returns the same session for the same user, so each worker logs a user in once.
+
+### Who reviews what: `sync` and CODEOWNERS
+
+`init --platform`, `add product` and `add module` keep `.github/CODEOWNERS` in step with `autokit.platform.json`, so GitHub asks the right team to review each pull request:
+
+```
+*                                 @acme/qa-leads
+/packages/                        @acme/qa-leads
+/products/shop/shared/            @acme/qa-catalog @acme/qa-payments
+/products/shop/modules/checkout/  @acme/qa-payments
+/products/shop/modules/search/    @acme/qa-catalog
+```
+
+- A module belongs to its team's GitHub team, and a product's shared package to every team with a module in it.
+- The platform owners (`--owners` at init) own `packages/` and everything else, including modules whose team has no GitHub team yet. The file says which ones, in comments.
+- After editing `autokit.platform.json` by hand, for example to move a module to another team, run `npx autokit sync`.
+- In CI, `npx autokit doctor --platform` changes nothing and fails when CODEOWNERS is missing or out of date, listing the rules that differ.
+- A CODEOWNERS that AutoKit did not write is left alone; `sync --force` replaces it.
+
+For GitHub to request reviews, each team needs write access to the repository; to make reviews required, turn on "Require review from Code Owners" in the branch protection rules.
+
+### Run by product, module or team: `run`
+
+```bash
+npx autokit run                                   # every module
+npx autokit run --product shop                    # every module of shop
+npx autokit run --team payments,catalog           # modules these teams own
+npx autokit run --product shop --module checkout  # one module
+npx autokit run --affected                        # only what your changes can affect
+npx autokit run --team payments -- --headed       # after --: passed on to Playwright
+```
+
+`run` turns the filters into Playwright `--project` flags. Names can be comma-separated or the option repeated; different filters must all match. A name that is not in `autokit.platform.json` stops the run, so a typo never passes by running nothing. `--list` prints the modules that would run and runs nothing. The exit code is Playwright's.
+
+`--affected` asks git which files changed since your branch left `--base` (default `origin/main`), including changes you have not committed yet, and runs only the modules they can affect:
+
+| Changed files                                                                                                        | Modules that run       |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `products/shop/modules/checkout/**`                                                                                  | `shop-checkout`        |
+| `products/shop/shared/**`                                                                                            | every module of `shop` |
+| `packages/**`, `autokit.platform.json`, `playwright.config.ts`, `package.json`, `package-lock.json`, `tsconfig.json` | every module           |
+| anything else (README, docs, `.env.example`)                                                                         | none: the run passes   |
+
+### CI: `.github/workflows/qa.yml`
+
+`init --platform` writes a GitHub Actions workflow once; it is yours to change, and AutoKit never rewrites it.
+
+- **Pull requests:** `tsc --noEmit`, `autokit doctor --platform`, then `autokit run --affected` against the pull request's base branch.
+- **Pushes to main, every night, and by hand:** every module, then `autokit report`; the report and Playwright's report are uploaded as artifacts.
+
+The tests read their settings from one repository secret, `QA_ENV`: in **Settings → Secrets and variables → Actions**, add it with the whole `.env` for CI as its value (the lines of `.env.example` with CI's values). One secret means a new product needs no workflow change. Pull requests from forks get no secrets, so their tests cannot run.
+
+---
+
 ## Check the setup: `doctor`
 
 ```bash
@@ -120,6 +275,27 @@ Checks the things that commonly go wrong, and explains how to fix each one:
 - `.autokit/` isn't in `.gitignore`, so session cookies could be committed
 - a saved session is missing
 - an API base URL variable isn't set. When that happens, the generated API tests use the spec's default server, which may be a public one.
+  In a QA platform, doctor checks from the platform's root wherever you run it, and adds a **Platform** section:
+
+| Check                                                                                           | When it is wrong                          |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `autokit.platform.json` is valid                                                                | ✖ every problem in the file is listed     |
+| `playwright.config.ts` uses `platformDefaults` and `platformProjects()`                         | ⚠ new modules or the reporter are missing |
+| every product and module has its folder                                                         | ✖                                         |
+| every folder under `products/` is registered                                                    | ⚠ its tests never run                     |
+| every import follows the dependency rules (below)                                               | ✖ with the file, line and what to do      |
+| `.github/CODEOWNERS` matches `autokit.platform.json`                                            | ✖ run `npx autokit sync`                  |
+| each product's `<PRODUCT>_API_BASE_URL` is set, in `.env` (or `QA_ENV_FILE`) or the environment | ⚠ (UI tests are skipped without `_WEB_`)  |
+
+The dependency rules keep products and teams independent: every import points down a level, never sideways or up.
+
+| Code in                                     | May import                                               |
+| ------------------------------------------- | -------------------------------------------------------- |
+| a module (`products/shop/modules/checkout`) | `@acme-qa/shop`, the organization packages, npm packages |
+| a product package (`products/shop/shared`)  | the organization packages, npm packages                  |
+| an organization package (`packages/qa-*`)   | the other organization packages, npm packages            |
+
+A relative import that leaves its own folder (`../../search/helpers`) and a deep import into a package (`@acme-qa/qa-config/src/http`) count as breaking the rules too. `npx autokit doctor --platform` runs only these checks; the CI workflow uses it, so a pull request that breaks a rule fails.
 
 ---
 
@@ -530,6 +706,32 @@ One self-contained HTML file: no server, no internet, easy to share or attach to
 A test counts as **API** when its Playwright project or file path contains `api`. Setup tests are left out, and everything else counts as **UI**.
 
 The report has light and dark themes, prints cleanly, and keeps the selected tab in the URL (`report.html#perf`), so a link opens the same tab.
+**In a QA platform** (`init --platform`), the reporter also records each test's product, module and team, and the report adds:
+
+- **By module** on Overview: one row per module with its team, status, pass rate, failed and flaky counts, and the date of the run it comes from, with a Team filter. Each module shows its own latest run, so a run of only some modules (`run --affected`, `run --team`) does not hide the others.
+- **Product, Module and Team filters** on the UI and API test tables. They work together with the status chips and the search box.
+
+### With other reporters, such as reporting-labs
+
+In a QA platform, `baseTest` adds every test's product, module and team as Playwright annotations: `component` (product), `feature` (module) and `team`. Reporters that read annotations group by them with no change to your tests. [reporting-labs](https://github.com/naveenautomationlabs/reporting-labs), for example, reads exactly these names, so its Feature tab and Team filter work at once. To use it next to AutoKit's report:
+
+```bash
+npm i -D reporting-labs
+```
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  ...platformDefaults,
+  projects: platformProjects(),
+  reporter: [
+    ...platformDefaults.reporter,
+    ["reporting-labs", { open: "never", dimensions: ["priority", "feature", "owner", "team"] }],
+  ],
+});
+```
+
+Add `reporting-labs/` to `.gitignore`: it writes its report there on every run. AutoKit does not depend on it; any reporter that reads annotations works the same way.
 
 | Option              | Description                                  |
 | ------------------- | -------------------------------------------- |
@@ -577,8 +779,12 @@ src/
 │   ├── heal/           # broken-locator detection, matching, apply, AI tie-break
 │   ├── doctor/         # setup checks
 │   ├── init/           # project setup
+│   ├── platform/       # init --platform: autokit.platform.json, template copier
 │   └── report/         # HTML report: data and rendering
 └── cli/                # command definitions
+templates/platform/     # files init --platform copies into a QA monorepo (shipped as dist/templates/)
+├── root/               # package.json, tsconfig.json, playwright.config.ts, .gitignore, README...
+└── packages/           # qa-config, qa-api-client, qa-data, qa-playwright
 ```
 
 ---
@@ -591,7 +797,7 @@ npm test          # unit and end-to-end tests (Vitest)
 npm run build
 ```
 
-The end-to-end tests generate real output and type-check it: page objects, fixtures and specs, API clients and tests, and the k6 scripts with their generated `tsconfig.json`. CI runs the suite on Ubuntu (Node 20, 22, 24) and Windows (Node 22).
+The end-to-end tests generate real output and type-check it: page objects, fixtures and specs, API clients and tests, the k6 scripts with their generated `tsconfig.json`, and a QA platform from `init --platform` that runs a module test. `npm run smoke` installs the packed package in an empty project, then creates a platform with it and runs a test there with a real `npm install`.
 
 ---
 
@@ -613,6 +819,12 @@ The end-to-end tests generate real output and type-check it: page objects, fixtu
 - [x] k6 results and failing responses in the report (`perf`)
 - [x] Load OpenAPI specs from local URLs reliably, and keep the port in relative server URLs
 - [x] Publish to npm
+- [x] QA platform setup for several products (`init --platform`)
+- [x] Products and modules in a QA platform (`add product`, `add module`)
+- [x] Team ownership in CODEOWNERS (`sync`)
+- [x] Run by product, module, team or change (`run --affected`), with a CI workflow
+- [x] Platform checks in `doctor`: dependency rules, folders, CODEOWNERS, `.env`
+- [x] Report by product, module and team, with annotations other reporters can read
 
 ---
 

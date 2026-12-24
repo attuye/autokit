@@ -37,6 +37,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Type-check tests and templates
+        run: npm run typecheck
+
       - name: Test
         run: npm test
 

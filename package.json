@@ -45,7 +45,8 @@
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "npm run clean && tsc",
+    "build": "npm run clean && tsc && node scripts/copy-templates.mjs",
+    "typecheck": "tsc --noEmit && tsc -p test && tsc -p templates/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "knip": "knip",
@@ -62,16 +63,20 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.65.2",
     "@types/k6": "^2.4.1",
     "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "dotenv": "^18.0.10",
     "knip": "^6.55.0",
     "prettier": "3.10.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.40"

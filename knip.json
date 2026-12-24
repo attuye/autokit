@@ -1,6 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "project": ["src/**/*.ts", "test/**/*.ts"],
+  "entry": [
+    "templates/platform/packages/*/src/index.ts",
+    "templates/platform/product/shared/src/index.ts",
+    "templates/platform/root/playwright.config.ts"
+  ],
+  "project": ["src/**/*.ts", "test/**/*.ts", "templates/**/*.ts"],
+  "paths": {
+    "@scope/*": ["templates/platform/packages/*/src/index.ts"]
+  },
   "ignoreDependencies": ["@types/k6", "ajv", "ajv-formats"],
   "ignoreBinaries": ["k6"],
   "ignoreExportsUsedInFile": {

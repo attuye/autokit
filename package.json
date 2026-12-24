@@ -1,6 +1,6 @@
 {
   "name": "@attuye/autokit",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Automation assistant for Playwright suites: page objects, API tests from OpenAPI, k6 scripts, flaky-test analysis, self-healing locators and an HTML report",
   "keywords": [
     "playwright",

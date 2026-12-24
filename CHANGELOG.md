@@ -6,8 +6,13 @@ While AutoKit is in 0.x, a minor version (0.1 → 0.2) may include breaking chan
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+The platform release: AutoKit can now scaffold and run a QA monorepo for several products, modules and teams. Checked by moving etm-qa-platform's auth and orders tests onto it (85 tests).
+
 ### Added
 
+- `autokit run` explains a missing install ("Run npm install first") instead of Node's "Cannot find module" error.
 - `autokit init --platform` creates a QA monorepo for several products, modules and teams: npm workspaces, `autokit.platform.json`, root `package.json`, `tsconfig.json`, `playwright.config.ts`, `.gitignore`, `.env.example` and README, plus four shared packages.
 - Shared packages for platforms, used as TypeScript source with no build step: `qa-config` (`loadEnv` with zod, base variables, services map), `qa-api-client` (`HttpClient`, `ApiError`, `ContractError`, `urlPath`, `BaseSession`, `ServiceRegistry`), `qa-data` (`uniqueId`, `uniqueEmail`, seeded faker, `boundaries`, `lengthBoundaries`) and `qa-playwright` (`baseTest` with data seed, page-error and accessibility fixtures, `defineModuleProject`, `platformDefaults`).
 - `autokit add product <name>` adds a product to a platform: `products/<name>/shared`, a package with the product's config, API session and clients, fixtures, data builders and page objects, plus its `.env.example` block.
@@ -53,6 +58,7 @@ First public release.
 - **Results:** a Playwright reporter that records every run; `flaky` and `slow` analyze the history; `analyze` explains a run (environment problems, regressions, shared causes); `heal` proposes fixes for locators broken by UI changes, with optional AI tie-breaking.
 - **Report:** `report` creates a self-contained HTML report with Overview, UI, API and Performance tabs.
 
-[Unreleased]: https://github.com/attuye/autokit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/attuye/autokit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/attuye/autokit/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/attuye/autokit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/attuye/autokit/releases/tag/v0.1.0
